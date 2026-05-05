@@ -1,0 +1,54 @@
+[
+  {
+    "id": 1,
+    "title": "Hybrid ML Price Forecasting Engine",
+    "period": "2025 — Present",
+    "type": "AI / Machine Learning",
+    "description": "Designed and trained a two-stage ensemble combining LSTM neural networks with LightGBM gradient boosting for commodity price prediction.",
+    "highlights": [
+      "Achieved 89% directional accuracy on 30-day price forecasts",
+      "Implemented differentiable directional loss function to prioritize trend accuracy",
+      "Built automated data pipeline processing 25+ commodity feeds daily"
+    ],
+    "tech": ["Python", "TensorFlow", "LightGBM", "Supabase"]
+  },
+  {
+    "id": 2,
+    "title": "Full-Stack Market Intelligence Dashboard",
+    "period": "2025 — Present",
+    "type": "Full-Stack Development",
+    "description": "Architected and shipped a production Next.js dashboard for real-time commodity price visualization and AI-driven market insights.",
+    "highlights": [
+      "Server-side pagination with infinite scroll handling 10K+ data points",
+      "Integrated automated news scraping pipeline with AI-powered summarization",
+      "Skeleton loading and memoized components for near-instant perceived performance"
+    ],
+    "tech": ["Next.js", "TypeScript", "Supabase", "Tailwind CSS"]
+  },
+  {
+    "id": 3,
+    "title": "AI Email Automation System",
+    "period": "Jan 2024 — Present",
+    "type": "Freelance Project",
+    "description": "Designed and shipped a GPT-4o powered email triage pipeline handling 200+ messages/day for a small business client.",
+    "highlights": [
+      "Integrated Gmail API, n8n orchestration, and PostgreSQL for persistent logs",
+      "Reduced client's daily email workload from 3 hours to under 30 minutes",
+      "Achieved <2% misclassification rate across 8 email categories"
+    ],
+    "tech": ["Python", "OpenAI API", "n8n", "Gmail API"]
+  },
+  {
+    "id": 4,
+    "title": "Document Intelligence Extractor",
+    "period": "Jun 2023 — Aug 2023",
+    "type": "Open Source",
+    "description": "Built an OCR + LLM pipeline for structured data extraction from legal PDFs, handling 12 distinct document types.",
+    "highlights": [
+      "Achieved 94% extraction accuracy across contract types",
+      "Published FastAPI service consumed by 3 downstream integrations",
+      "Replaced 20 hrs/week of manual data entry for a legal firm"
+    ],
+    "tech": ["Python", "LangChain", "Tesseract", "FastAPI"]
+  }
+]
