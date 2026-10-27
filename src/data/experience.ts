@@ -10,6 +10,6 @@ export const experience = [
       "Built the machine-learning forecasting workflows.",
       "Integrated application data storage with the platform.",
     ],
-    tech: ["Python", "PyTorch", "LSTM", "LightGBM", "Next.js", "React", "TypeScript", "Tailwind CSS", "Supabase", "PostgreSQL"],
+    tech: ["Python", "PyTorch", "Next.js", "TypeScript", "Supabase", "LSTM", "LightGBM"],
   },
 ];

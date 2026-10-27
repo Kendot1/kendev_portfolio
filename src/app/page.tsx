@@ -9,6 +9,7 @@ export default function Home() {
   return (
     <>
       <Hero />
+      <GithubHistory />
       <Projects />
       <Experience />
       <StackShowcase />
@@ -38,7 +39,6 @@ export default function Home() {
           </div>
         </section>
       )}
-      <GithubHistory />
     </>
   );
 }
