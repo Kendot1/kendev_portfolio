@@ -53,8 +53,6 @@ export default function AnimatedCursor() {
     };
   }, [cursorX, cursorY]);
 
-  if (typeof window !== "undefined" && "ontouchstart" in window) return null;
-
   return (
     <>
       {/* Dot */}

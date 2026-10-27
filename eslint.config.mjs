@@ -8,7 +8,9 @@ const eslintConfig = defineConfig([
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
+    ".qa/**", // Local browser reports and standalone QA probes.
     ".next/**",
+    ".next-redesign/**", // Isolated production build output.
     "out/**",
     "build/**",
     "next-env.d.ts",

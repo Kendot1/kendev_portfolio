@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { FiMessageCircle, FiX, FiSend, FiChevronDown } from "react-icons/fi";
 import { HiSparkles } from "react-icons/hi2";
 import { retrieveRelevantChunks } from "@/data/chatbot-knowledge";
@@ -13,12 +13,12 @@ interface Message {
   timestamp: Date;
 }
 
-const DEVELOPER_NAME = "Ken";
+const DEVELOPER_NAME = "Kenneth";
 
 const QUICK_PROMPTS = [
-  "What projects has Ken built?",
-  "What's Ken's tech stack?",
-  "How can I contact Ken?",
+  "What projects has Kenneth built?",
+  "What's Kenneth's tech stack?",
+  "How can I contact Kenneth?",
 ];
 
 function formatTime(date: Date) {
@@ -41,7 +41,6 @@ export default function Chatbot() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const reduce = useReducedMotion();
 
   const getConversationHistory = () =>
     messages.slice(-6).map((m) => ({ role: m.role, content: m.content }));
@@ -200,9 +199,9 @@ ${context}`;
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.95 }}
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.95 }}
+            exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: "spring", damping: 28, stiffness: 320 }}
             className="fixed bottom-24 right-6 z-50 w-[360px] sm:w-[400px] rounded-2xl overflow-hidden"
             style={{
@@ -283,7 +282,7 @@ ${context}`;
                 <motion.div
                   key={msg.id}
                   className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-                  initial={reduce ? {} : { opacity: 0, y: 8 }}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: idx === messages.length - 1 ? 0.1 : 0 }}
                 >
@@ -450,7 +449,7 @@ ${context}`;
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Ask about projects, skills..."
+                  placeholder="Ask about projects, skills…"
                   className="flex-1 bg-transparent py-3 text-[13px] outline-none placeholder:text-[var(--text-muted)]"
                   style={{ color: "var(--text)", fontFamily: "var(--font-body)" }}
                   disabled={isLoading}

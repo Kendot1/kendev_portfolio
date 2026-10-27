@@ -8,7 +8,7 @@ export const portfolioKnowledgeBase: KnowledgeChunk[] = [
   {
     topic: "identity",
     keywords: ["who", "about", "background", "yourself", "you", "name", "developer", "engineer", "ken"],
-    content: `Ken is a software engineer and AI automation developer.
+    content: `Kenneth Bitun is a full-stack developer and UI/UX designer.
 He builds production systems that solve real business problems — not tutorial projects.
 Currently a CS student with hands-on freelance experience shipping AI pipelines and full-stack applications.
 Core focus: frontend engineering (React/Next.js) and AI systems (LLMs, ML ensembles, automation workflows).
@@ -17,13 +17,34 @@ Based in the Philippines, open to remote work globally.`,
   {
     topic: "projects_overview",
     keywords: ["project", "work", "portfolio", "built", "made", "show", "what have"],
-    content: `Ken has 5 featured projects:
-1. FOODCAST — Hybrid ML commodity price prediction with Next.js dashboard
-2. AI Email Automation Pipeline — automated triage for 200+ emails/day
-3. Real-Time Inventory Dashboard — live WebSocket-powered warehouse management
-4. Document Intelligence Extractor — OCR + LLM pipeline for PDF data extraction
-5. Freelance Project Tracker — full-stack app for managing freelance work
-All projects solve real business problems and are documented on GitHub.`,
+    content: `Kenneth's selected work includes:
+1. Foodcast — AI-powered food price forecasting using machine learning and historical market data
+2. Supremo Barber — appointment booking and management for customer, barber, and administrator experiences
+3. Daddy Bons Kitchen — food ordering and scheduled reservation platform
+4. Lucent — trading journal platform focused on trade organization, market context, and analytics
+Existing project notes also cover an AI email pipeline, inventory dashboard, document intelligence extractor, and freelance project tracker.`,
+  },
+  {
+    topic: "project_supremo_barber",
+    keywords: ["supremo", "barber", "appointment", "booking", "scheduling", "barbershop"],
+    content: `Supremo Barber:
+An appointment booking and management system with customer, barber, and administrator experiences.
+Project details, screenshots, outcomes, and final links are not published yet.
+Current listed stack: React and Supabase.`,
+  },
+  {
+    topic: "project_daddy_bons_kitchen",
+    keywords: ["daddy", "bons", "kitchen", "food ordering", "reservation", "restaurant"],
+    content: `Daddy Bons Kitchen:
+A food ordering and scheduled reservation platform.
+Project details, screenshots, stack, outcomes, and final links are not published yet.`,
+  },
+  {
+    topic: "project_lucent",
+    keywords: ["lucent", "trading", "journal", "market context", "analytics", "trade"],
+    content: `Lucent:
+A trading journal platform focused on trade organization, market context, and analytics.
+Project details, screenshots, stack, outcomes, and final links are not published yet.`,
   },
   {
     topic: "project_foodcast",
@@ -70,7 +91,7 @@ Type: Open source.`,
     keywords: ["frontend", "react", "nextjs", "tailwind", "css", "ui", "typescript", "javascript", "framer"],
     content: `Frontend skills (production level):
 React, Next.js, TypeScript, Tailwind CSS, JavaScript ES2024, Framer Motion, Three.js.
-Frontend is Ken's strongest area — this portfolio itself demonstrates the craft.
+Frontend is Kenneth's strongest area — this portfolio itself demonstrates the craft.
 Also comfortable with: Vite, React Query, Zustand, and component library design.`,
   },
   {
@@ -87,13 +108,13 @@ Experience with: Express, Supabase, Railway deployment, GitHub Actions CI/CD.`,
     content: `AI/Automation skills:
 OpenAI API, LangChain, n8n/Make automation, Prompt Engineering, LLM Pipelines, LSTM, LightGBM, PyTorch.
 Currently exploring: RAG pipelines, vector databases, LLM fine-tuning.
-AI automation is the fastest-growing area of Ken's work.`,
+AI automation is the fastest-growing area of Kenneth's work.`,
   },
   {
     topic: "availability",
     keywords: ["hire", "available", "freelance", "job", "contract", "work together", "collaborate", "open to"],
     content: `Availability:
-Ken is open to freelance projects and interesting full-time/contract roles.
+Kenneth is open to freelance projects and interesting full-time/contract roles.
 Strong interest in: AI automation tools, developer tools, data-heavy applications.
 Best contact: use the contact form on this portfolio, or connect on LinkedIn.
 Response time: usually within 24 hours.`,
@@ -102,9 +123,8 @@ Response time: usually within 24 hours.`,
     topic: "contact",
     keywords: ["contact", "reach", "email", "linkedin", "github", "social", "connect", "message"],
     content: `Contact information:
-GitHub: github.com/kendev — all project source code is here
-LinkedIn: linkedin.com/in/kendev
-Use the contact form below for project inquiries — Ken responds within 24 hours.`,
+Professional links are configurable in src/data/portfolio.ts and are currently awaiting verified URLs.
+Use the contact form below for project inquiries.`,
   },
   {
     topic: "currently_learning",
