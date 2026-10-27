@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import MusicPlayer from "./MusicPlayer";
+import MusicPlayer from "@/components/utilities/MusicPlayer";
 import { useEffect, useRef, useState } from "react";
 import { FiDownload, FiMail, FiArrowUpRight, FiFolder, FiBriefcase, FiLayers, FiBookOpen, FiAward } from "react-icons/fi";
 import { portfolioContacts, backgroundSections } from "@/data/portfolio";

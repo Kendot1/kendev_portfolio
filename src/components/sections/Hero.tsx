@@ -1,5 +1,5 @@
 import Image from "next/image";
-import portrait from "../../public/Kenneth.png";
+import portrait from "../../../public/Kenneth.png";
 import { portfolioOwner, contactLinks } from "@/data/portfolio";
 
 export default function Hero() {

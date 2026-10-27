@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FiVolume2, FiVolumeX } from "react-icons/fi";
-import styles from "./MusicPlayer.module.css";
+import styles from "@/styles/MusicPlayer.module.css";
 
 export default function MusicPlayer() {
   const audio = useRef<HTMLAudioElement>(null);

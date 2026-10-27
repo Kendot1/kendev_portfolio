@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
 import type { ReactNode } from "react";
-import "./globals.css";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
+import "@/styles/globals.css";
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
 import { portfolioOwner } from "@/data/portfolio";
 import { siteOrigin, isPublicSite } from "@/lib/site";
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });

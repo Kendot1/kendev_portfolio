@@ -1,5 +1,5 @@
 import Image from "next/image";
-import styles from "./GithubHistory.module.css";
+import styles from "@/styles/GithubHistory.module.css";
 
 export default async function GithubHistory() {
   let total: number | null = null;
