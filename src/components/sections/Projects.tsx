@@ -10,7 +10,7 @@ export default function Projects() {
           {featuredProjects.map(project => (
             <article className="project-entry" id={project.id} key={project.id}>
               <div className={`project-preview preview-${project.id}`}>
-                {project.image ? <Image src={project.image} alt={project.imageAlt} width={1914} height={836} sizes="(max-width: 560px) 90vw, 180px" /> : <div className="project-type-preview" aria-hidden="true"><span>{project.title}</span><small>Concept artwork</small></div>}
+                {project.image ? <Image src={project.image} alt={project.imageAlt} width={1914} height={836} sizes="(max-width: 700px) 90vw, 180px" /> : <div className="project-type-preview" aria-hidden="true"><span>{project.title}</span><small>Concept artwork</small></div>}
               </div>
               <div className="project-entry-copy">
                 <h3>{project.title}</h3>

@@ -1,7 +1,7 @@
 export const experience = [
   {
     id: "foodcast",
-    title: "Thesis Project Lead Developer",
+    title: "Lead Developer",
     period: "March 15 – Present",
     type: "FOODCAST · Thesis Project",
     description: "Designed and built FOODCAST, a full-stack food-price forecasting platform, from end to end.",
