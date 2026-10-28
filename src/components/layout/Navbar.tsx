@@ -1,17 +1,19 @@
 "use client";
 
+import "@/styles/terminal.css";
 import Link from "next/link";
 import MusicPlayer from "@/components/utilities/MusicPlayer";
+import PortfolioTerminal from "@/components/utilities/PortfolioTerminal";
 import { useEffect, useRef, useState } from "react";
 import { FiDownload, FiMail, FiArrowUpRight, FiFolder, FiBriefcase, FiLayers, FiBookOpen, FiAward } from "react-icons/fi";
-import { portfolioContacts, backgroundSections } from "@/data/portfolio";
+import { portfolioContacts } from "@/data/portfolio";
 
 const links = [
   { id: "work", label: "Projects", Icon: FiFolder },
   { id: "experience", label: "Experience", Icon: FiBriefcase },
   { id: "stack", label: "Stack", Icon: FiLayers },
   { id: "education", label: "Education", Icon: FiBookOpen },
-  ...(backgroundSections.certifications.entries.length ? [{ id: "certifications", label: "Certifications", Icon: FiAward }] : []),
+  { id: "certifications", label: "Certifications", Icon: FiAward },
 ];
 const contacts = [
   { label: "Email", href: portfolioContacts.email ? `mailto:${portfolioContacts.email}` : null, Icon: FiMail },
@@ -48,6 +50,7 @@ export default function Navbar({ name }: { name: string }) {
     <nav id="mobile-navigation" className="mobile-nav" aria-label="Mobile navigation" hidden={!open}>{links.map(link => <a key={link.id} href={`/#${link.id}`} aria-current={active === link.id ? "location" : undefined} onClick={() => setOpen(false)}><link.Icon className="nav-icon" aria-hidden="true" />{link.label}</a>)}</nav>
     <div className="navigation-utilities" data-menu-open={open} aria-label="Portfolio utilities">
       <a href="/resume.pdf" download="Kenneth-Bitun-Resume.pdf" title="Temporary PDF — resume being updated"><FiDownload aria-hidden="true" /><span>Resume</span></a>
+      <PortfolioTerminal />
       <MusicPlayer />
     </div>
     <div id="contact" className="contact-dock" aria-label="Contact destinations">

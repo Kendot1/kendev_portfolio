@@ -39,6 +39,7 @@ export const contactLinks = [
 ];
 
 interface Certification {
+  preview?: string;
   title: string;
   organization: string;
   period: string | null;
@@ -46,8 +47,61 @@ interface Certification {
   href: string | null;
 }
 
+export const education = {
+  institution: "Our Lady of Fatima University",
+  program: "Computer Science Student",
+  period: "2023–2027 (Expected)",
+  honors: [{ title: "Consistent Dean’s Lister", period: "1st–3rd year" }],
+  achievements: [
+    { title: "CodeChum Season 1 — Grand Finalist, 4th Place", date: " November 2024", description: "Reached the grand finals and finished fourth in CodeChum Season 1." },
+    { title: "CodeChum Season 2 — Semifinalist", date: " November 2025", description: "Advanced to the semifinals in CodeChum Season 2." },
+    { title: "CodeFest Database — Champion", date: "March 2026", description: "Won the championship in the CodeFest Database competition." },
+  ],
+};
+
 export const backgroundSections = {
-  certifications: { entries: [] as Certification[] },
+  certifications: { entries: [
+    {
+      title: "Introduction to Cybersecurity",
+      organization: "Cisco Networking Academy",
+      period: "April 15, 2026",
+      description: "Completed through Our Lady of Fatima University.",
+      href: "/certifications/Introduction-to-Cybersecurity.pdf",
+      preview: "/certifications/Introduction-to-Cybersecurity-preview.png",
+    },
+    {
+      title: "Networking Basics",
+      organization: "Cisco Networking Academy",
+      period: "December 12, 2025",
+      description: "Completed through Our Lady of Fatima University.",
+      href: "/certifications/Networking-Basics.pdf",
+      preview: "/certifications/Networking-Basics-preview.png",
+    },
+    {
+      title: "Networking Devices and Initial Configuration",
+      organization: "Cisco Networking Academy",
+      period: "October 30, 2025",
+      description: "Completed through Our Lady of Fatima University.",
+      href: "/certifications/Networking-Devices-and-Initial-Configuration.pdf",
+      preview: "/certifications/Networking-Devices-and-Initial-Configuration-preview.png",
+    },
+    {
+      title: "Network Addressing and Basic Troubleshooting",
+      organization: "Cisco Networking Academy",
+      period: "September 19, 2025",
+      description: "Completed through Our Lady of Fatima University.",
+      href: "/certifications/Network-Addressing-and-Basic-Troubleshooting.pdf",
+      preview: "/certifications/Network-Addressing-and-Basic-Troubleshooting-preview.png",
+    },
+    {
+      title: "CodeChum National Programming Challenge 2024",
+      organization: "CodeChum",
+      period: "November 27, 2024",
+      description: "Certificate for 4th place in Group Stage 3.",
+      href: "/certifications/CodeChum-National-Programming-Challenge-2024.pdf",
+      preview: "/certifications/CodeChum-National-Programming-Challenge-2024-preview.png",
+    },
+  ] as Certification[] },
 };
 
 export const featuredProjects = [
