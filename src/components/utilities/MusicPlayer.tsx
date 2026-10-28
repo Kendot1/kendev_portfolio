@@ -12,7 +12,7 @@ export default function MusicPlayer() {
   useEffect(() => {
     const track = audio.current;
     if (!track) return;
-    track.volume = 0.25;
+    track.volume = 0.65;
     void track.play().catch(() => {
       // Browsers may require a gesture before audible playback.
     });
