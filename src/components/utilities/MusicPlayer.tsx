@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FiVolume2, FiVolumeX } from "react-icons/fi";
-import styles from "@/styles/MusicPlayer.module.css";
+import { preferenceControl } from "@/lib/styles";
 
 export default function MusicPlayer() {
   const audio = useRef<HTMLAudioElement>(null);
@@ -36,9 +36,8 @@ export default function MusicPlayer() {
   return (
     <>
       <audio ref={audio} src="/song/DaddysHome.mp3" autoPlay loop preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => { setPlaying(false); setFailed(true); }} />
-      <button type="button" className={styles.toggle} onClick={toggle} aria-pressed={playing} title={failed ? "Playback unavailable. Try again." : "Daddy's Home — background music"}>
+      <button type="button" className={preferenceControl} data-sound-control onClick={toggle} aria-label={playing ? "Mute music" : "Play music"} aria-pressed={playing} title={failed ? "Playback unavailable. Try again." : playing ? "Mute music" : "Play music"}>
         {playing ? <FiVolume2 aria-hidden="true" /> : <FiVolumeX aria-hidden="true" />}
-        <span>{playing ? "Mute music" : "Play music"}</span>
       </button>
     </>
   );
