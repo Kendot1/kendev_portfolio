@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import ContactSecurity from "@/components/utilities/ContactSecurity";
+import MessageCelebration from "@/components/utilities/MessageCelebration";
 import { contactError, type ContactField } from "@/lib/contact-validation";
 import { FiArrowUpRight, FiMail } from "react-icons/fi";
 import { contactLinks, portfolioContacts } from "@/data/portfolio";
@@ -12,6 +13,7 @@ const fieldStyle = "mt-2 min-h-11 w-full rounded-sm border border-line bg-transp
 export default function Contact() {
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
   const [token, setToken] = useState("");
   const [resetKey, setResetKey] = useState(0);
   const inFlight = useRef(false);
@@ -28,6 +30,7 @@ export default function Contact() {
     const form = event.currentTarget;
     form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea").forEach(validateField);
     setStatus("");
+    setCelebrating(false);
     if (!form.reportValidity()) return;
     if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !token) {
       setStatus("Complete the security check.");
@@ -48,6 +51,7 @@ export default function Contact() {
         return;
       }
       form.reset();
+      setCelebrating(true);
       setStatus("Message accepted for delivery. Thank you for reaching out.");
     } catch {
       setStatus("Delivery could not be confirmed. Try again later or use the email link below.");
@@ -75,7 +79,8 @@ export default function Contact() {
           <div className="mt-4 flex justify-end">
             <button className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-sm border border-ink bg-ink px-5 py-2 text-[14px] font-medium text-paper hover:opacity-85" type="submit" disabled={sending} aria-busy={sending}><FiMail aria-hidden="true" />{sending ? "Sending…" : "Send message"}</button>
           </div>
-          <p className="mt-3 text-[14px] text-muted" role="status">{status}</p>
+          <p className={celebrating ? "sr-only" : "mt-3 text-[14px] text-muted"} role="status">{status}</p>
+          {celebrating && <MessageCelebration />}
         </form>
         <nav className="contact-links mt-8 grid grid-cols-2 gap-x-7 mobile:grid-cols-1" aria-label="Contact links">
           {contactLinks.map(link => <a className={`flex min-h-14 min-w-0 items-center justify-between gap-4 border-b border-line py-3 text-[14px] text-muted hover:text-ink ${link.label === "Email" ? "col-span-full" : ""}`} key={link.label} href={link.href} target={link.label === "Email" ? undefined : "_blank"} rel={link.label === "Email" ? undefined : "noopener noreferrer"}><span className="min-w-0"><span className="block font-medium text-ink">{link.label}</span>{link.label === "Email" && <span className="mt-0.5 block wrap-anywhere text-[14px]">{portfolioContacts.email}</span>}</span><FiArrowUpRight className="size-4 shrink-0" aria-hidden="true" />{link.label !== "Email" && <span className="sr-only"> (opens in a new tab)</span>}</a>)}
