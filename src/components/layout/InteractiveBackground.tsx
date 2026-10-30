@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 type Cell = { x: number; y: number; seed: number; heat: number; touched: number };
 const SPACING = 18;
 const RADIUS = 100;
-const FADE_MS = 1400;
+const FADE_MS = 1800;
 const CONTROLS = "a,button,input,textarea,select,summary,dialog,.site-header";
 
 export default function InteractiveBackground() {
@@ -28,35 +28,29 @@ export default function InteractiveBackground() {
       let active = false;
       for (const cell of cells) {
         const age = now - cell.touched;
-        const heat = age < FADE_MS ? cell.heat * Math.pow(1 - age / FADE_MS, 2) : 0;
+        const heat = reduced.matches ? cell.heat : age < FADE_MS ? cell.heat * Math.pow(1 - age / FADE_MS, 2) : 0;
         ctx!.fillStyle = ink;
         ctx!.beginPath(); ctx!.arc(cell.x, cell.y, 0.65, 0, Math.PI * 2); ctx!.fill();
         if (heat < 0.002) continue;
         active = true;
-        // Fixed centers: interpolate polygon outlines rather than scattering particles.
-        const phase = (age / 360 + cell.seed) % 3;
-        const shape = Math.floor(phase);
-        const blend = phase - shape;
-        const ease = blend * blend * (3 - 2 * blend);
-        const size = 1 + 3.2 * Math.sqrt(heat);
-        ctx!.fillStyle = accent; ctx!.globalAlpha = heat * 0.8;
+        // Two jagged paper lips mask the dots, with a narrow shaded crease.
+        const opening = reduced.matches ? heat : Math.sqrt(heat);
+        const size = 2 + opening * 5;
+        ctx!.save(); ctx!.translate(cell.x, cell.y);
+        ctx!.rotate((cell.seed - 1) * 0.55);
+        ctx!.globalAlpha = opening * 0.8;
         ctx!.beginPath();
-        for (let i = 0; i < 24; i++) {
-          const angle = i / 24 * Math.PI * 2 - Math.PI / 2;
-          function radius(kind: number) {
-            if (kind === 0) return 1;
-            const sides = kind === 1 ? 3 : 4;
-            const sector = Math.PI * 2 / sides;
-            const local = ((angle + Math.PI / 2 + sector / 2) % sector + sector) % sector - sector / 2;
-            return Math.cos(Math.PI / sides) / Math.cos(local);
-          }
-          const distance = (radius(shape) * (1 - ease) + radius((shape + 1) % 3) * ease) * size;
-          const x = cell.x + Math.cos(angle) * distance, y = cell.y + Math.sin(angle) * distance;
-          if (!i) ctx!.moveTo(x, y); else ctx!.lineTo(x, y);
-        }
-        ctx!.closePath(); ctx!.fill(); ctx!.globalAlpha = 1;
+        ctx!.moveTo(-8, -1); ctx!.lineTo(-3, -2 * opening); ctx!.lineTo(0, -size);
+        ctx!.lineTo(3, -1); ctx!.lineTo(8, 0); ctx!.lineTo(2, 2 * opening);
+        ctx!.lineTo(-1, size * 0.5); ctx!.lineTo(-4, 1); ctx!.closePath();
+        ctx!.fillStyle = accent; ctx!.shadowColor = "rgba(0,0,0,.16)";
+        ctx!.shadowBlur = 2; ctx!.shadowOffsetY = 1; ctx!.fill();
+        ctx!.shadowBlur = 0; ctx!.shadowOffsetY = 0;
+        ctx!.beginPath(); ctx!.moveTo(-8, -1); ctx!.lineTo(-3, 0); ctx!.lineTo(0, -2 * opening); ctx!.lineTo(3, 0); ctx!.lineTo(8, 0);
+        ctx!.strokeStyle = ink; ctx!.lineWidth = 0.7; ctx!.stroke();
+        ctx!.restore();
       }
-      if (active) schedule();
+      if (active && !reduced.matches) schedule();
     }
     function resize() {
       cancelAnimationFrame(frame); frame = 0; last = null;
@@ -67,7 +61,7 @@ export default function InteractiveBackground() {
       const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && scheme.matches);
       ink = dark ? "rgba(168,178,181,.22)" : "rgba(93,105,110,.22)";
       // Resolve the existing brand token through computed color (Canvas cannot parse light-dark()).
-      accent = getComputedStyle(surface!).color;
+      accent = dark ? "#354144" : "#d8dcd3";
       cells = []; columns = Math.ceil((width - SPACING / 2) / SPACING);
       for (let y = 9, row = 0; y < height; y += SPACING, row++) for (let x = 9, col = 0; x < width; x += SPACING, col++) cells.push({ x, y, seed: (row * 7 + col * 11) % 3, heat: 0, touched: -FADE_MS });
       schedule();
@@ -90,12 +84,13 @@ export default function InteractiveBackground() {
       }
     }
     function move(event: PointerEvent) {
-      if (reduced.matches || !fine.matches || event.pointerType !== "mouse" || document.hidden) return;
+      if (!fine.matches || event.pointerType !== "mouse" || document.hidden) return;
       const x = event.clientX - left, y = event.clientY - top;
-      if (x < 0 || y < 0 || x >= width || y >= height || document.querySelector("dialog[open]") || document.getSelection()?.toString() || (event.target instanceof Element && event.target.closest(CONTROLS))) { last = null; return; }
+      if (x < 0 || y < 0 || x >= width || y >= height || document.querySelector("dialog[open]") || document.getSelection()?.toString() || (event.target instanceof Element && event.target.closest(CONTROLS))) { clearPointer(); return; }
+      if (reduced.matches) for (const cell of cells) cell.heat = 0;
       brush(x, y, performance.now()); last = { x, y }; schedule();
     }
-    function clearPointer() { last = null; }
+    function clearPointer() { last = null; if (reduced.matches) { for (const cell of cells) cell.heat = 0; schedule(); } }
     function leave(event: PointerEvent) { if (!event.relatedTarget) clearPointer(); }
     function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = null; } else resize(); }
     const observer = new ResizeObserver(resize); observer.observe(surface);
@@ -109,6 +104,9 @@ export default function InteractiveBackground() {
       reduced.removeEventListener("change", resize); fine.removeEventListener("change", resize); scheme.removeEventListener("change", resize);
     };
   }, []);
-  return <canvas ref={canvas} className="pointer-events-none fixed inset-y-0 right-0 left-[var(--rail)] -z-10 h-full w-[calc(100%_-_var(--rail))] select-none text-network tablet:left-0 tablet:w-full print:hidden" data-interactive-background aria-hidden="true" />;
+  return <>
+
+    <canvas ref={canvas} className="pointer-events-none fixed inset-y-0 right-0 left-[var(--rail)] -z-10 h-full w-[calc(100%_-_var(--rail))] select-none text-network tablet:left-0 tablet:w-full print:hidden" data-interactive-background aria-hidden="true" />
+  </>;
 }
 
