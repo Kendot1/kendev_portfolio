@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
+import { reserveContact } from "../../../lib/contact-rate-limit";
 import { portfolioContacts } from "../../../data/portfolio";
+import { formatContactEmail } from "../../../lib/contact-email";
 import { contactError, type ContactField } from "../../../lib/contact-validation";
 
 export const runtime = "nodejs";
-const attempts = new Map<string, number>();
 
 function reply(error: string, status: number) {
   return Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
@@ -55,27 +55,28 @@ export async function POST(request: Request) {
     const result = await verification.json();
     if (result.success !== true || result.action !== "contact" || result.hostname !== new URL(request.url).hostname) return reply("Security check failed. Try again.", 400);
 
-    // Supplementary per-instance cooldown. Turnstile is the cross-instance bot gate;
-    // distributed rate limits should also be configured at the deployment firewall.
-    const now = Date.now();
-    for (const [key, expires] of attempts) if (expires <= now) attempts.delete(key);
-    const key = createHash("sha256").update(email.toLowerCase()).digest("hex");
-    if ((attempts.get(key) ?? 0) > now || attempts.size >= 10_000) return reply("Try again in a minute.", 429);
-    attempts.set(key, now + 60_000);
+    if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN || !process.env.CONTACT_RATE_LIMIT_SECRET) return reply("Messaging is unavailable. Use the email link below.", 503);
+    const reservation = await reserveContact(email);
+    if (!reservation) return reply("One message per email address every 24 hours.", 429);
     const response = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        sender: { name: "Kenneth Bitun Portfolio", email: sender },
+        sender: { name: "Portfolio", email: sender },
         to: [{ email: portfolioContacts.email, name: "Kenneth Bitun" }],
         replyTo: { email, name },
-        subject: "New portfolio enquiry",
-        textContent: `${message}\n\nFrom: ${name}\nReply to: ${email}`,
+        ...formatContactEmail(name, email, message),
       }), signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) return reply(response.status === 429 ? "Messaging is busy. Try again later." : "Message could not be sent. Try again later.", 502);
+    if (!response.ok) {
+      // Explicit rejection did not consume a successful-send allowance.
+      await reservation.release();
+      return reply(response.status === 429 ? "Messaging is busy. Try again later." : "Message could not be sent. Try again later.", 502);
+    }
     const sent = await response.json();
     if (typeof sent.messageId !== "string" || !sent.messageId) return reply("Delivery could not be confirmed. Use the email link below.", 502);
+    // If expiry refresh fails, retain the existing reservation and avoid false failure.
+    try { await reservation.accepted(); } catch { /* Existing 24-hour lock remains. */ }
     return Response.json({ accepted: true }, { headers: { "Cache-Control": "no-store" } });
   } catch { return reply("Delivery could not be confirmed. Try again later or use the email link below.", 502); }
 }
