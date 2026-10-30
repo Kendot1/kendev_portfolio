@@ -14,6 +14,7 @@ const links = [
   { id: "stack", label: "Stack", Icon: FiLayers },
   { id: "education", label: "Education", Icon: FiBookOpen },
   { id: "certifications", label: "Certifications", Icon: FiAward },
+  { id: "connect", label: "Connect", Icon: FiMail },
 ];
 const contacts = [
   { label: "Email", href: portfolioContacts.email ? `mailto:${portfolioContacts.email}` : null, Icon: FiMail },
@@ -81,7 +82,7 @@ export default function Navbar({ name }: { name: string }) {
     if (event.key === "Escape" && open) { setOpen(false); button.current?.focus(); }
   }}>
     <div className="rail-top flex items-start justify-between gap-1 tablet:min-h-[72px] tablet:items-center tablet:gap-2">
-      <Link className="wordmark flex min-h-11 items-center text-[14px] font-semibold" href="/#home" onClick={() => setOpen(false)}><span>{name}</span></Link>
+      <Link className="wordmark flex min-h-11 items-center text-[20px] leading-tight font-semibold tracking-[-0.025em]" href="/#home" onClick={() => setOpen(false)}><span>{name}</span></Link>
       <div className="header-actions flex shrink-0 items-center gap-1 text-ink">
         <button ref={button} type="button" className="menu-toggle hidden size-11 shrink-0 place-items-center rounded-md border border-line bg-transparent p-2.5 aria-expanded:bg-surface tablet:grid [&_svg]:size-[22px]" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>{open ? <FiX aria-hidden="true" /> : <FiMenu aria-hidden="true" />}</button>
       </div>

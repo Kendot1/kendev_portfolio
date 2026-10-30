@@ -1,6 +1,7 @@
 import { FiArrowUpRight } from "react-icons/fi";
 import CertificatePaper from "@/components/utilities/CertificatePaper";
 import Experience from "@/components/sections/Experience";
+import Contact from "@/components/sections/Contact";
 import GithubHistory from "@/components/sections/GithubHistory";
 import Hero from "@/components/sections/Hero";
 import Projects from "@/components/sections/Projects";
@@ -78,6 +79,7 @@ export default function Home() {
           {backgroundSections.certifications.entries.length === 0 && <p className="unavailable-note max-w-[60ch] text-[16px] text-muted">Certifications will be added soon.</p>}
         </div>
       </section>
+      <Contact />
     </>
   );
 }
