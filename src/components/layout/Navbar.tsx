@@ -81,7 +81,7 @@ export default function Navbar({ name }: { name: string }) {
     if (event.key === "Escape" && open) { setOpen(false); button.current?.focus(); }
   }}>
     <div className="rail-top flex items-start justify-between gap-1 tablet:min-h-[72px] tablet:items-center tablet:gap-2">
-      <Link className="wordmark flex min-h-11 flex-col items-start gap-3 text-[14px] font-semibold tablet:flex-row tablet:items-center" href="/#home" onClick={() => setOpen(false)}><span className="wordmark-mark pr-1 text-[32px] leading-none tracking-[-4px] tablet:text-[27px]" aria-hidden="true">kb<span className="text-focus">.</span></span><span>{name}</span></Link>
+      <Link className="wordmark flex min-h-11 items-center text-[14px] font-semibold" href="/#home" onClick={() => setOpen(false)}><span>{name}</span></Link>
       <div className="header-actions flex shrink-0 items-center gap-1 text-ink">
         <button ref={button} type="button" className="menu-toggle hidden size-11 shrink-0 place-items-center rounded-md border border-line bg-transparent p-2.5 aria-expanded:bg-surface tablet:grid [&_svg]:size-[22px]" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>{open ? <FiX aria-hidden="true" /> : <FiMenu aria-hidden="true" />}</button>
       </div>
@@ -94,7 +94,7 @@ export default function Navbar({ name }: { name: string }) {
         <PortfolioTerminal />
       </div>
       <div id="contact" className="contact-dock mt-auto pt-8 tablet:static tablet:mt-4 tablet:border-t tablet:border-line tablet:pt-4" aria-label="Contact destinations">
-        <div className="preference-controls mb-4 flex w-max flex-row flex-nowrap items-center justify-start gap-0 rounded-xl border border-[light-dark(#cbd1ca,#465158)] bg-[light-dark(#e8e9e3,#2b3339)] p-1" role="group" aria-label="Appearance and sound"><ThemeToggle /><MusicPlayer /></div>
+        <div className="preference-controls mb-4 flex w-max flex-row flex-nowrap items-center justify-start gap-0 rounded-xl border border-line/50 bg-transparent p-1" role="group" aria-label="Appearance and sound"><ThemeToggle /><MusicPlayer /></div>
         <p className="dock-label mb-3 text-[12px] text-muted tablet:hidden">Find me online</p>
         <div className="dock-links flex flex-col gap-[3px]">{contacts.map(({ label, href, Icon }) => href ? <a className="flex min-h-11 items-center gap-2.5 px-2 py-1.5 text-[12px] tablet:min-h-12 tablet:w-full tablet:gap-3 tablet:p-2 tablet:text-[14px] [&_svg]:size-[15px]" key={label} href={href} target={href.startsWith("mailto:") ? undefined : "_blank"} rel="noopener noreferrer"><Icon aria-hidden="true" /><span>{label}</span><FiArrowUpRight className="dock-arrow ml-auto" aria-hidden="true" /></a> : <span className="contact-unavailable flex min-h-11 items-center gap-2.5 px-2 py-1.5 text-[12px] text-muted [&_svg]:size-[15px]" key={label} title={`${label} address not yet supplied`}><Icon aria-hidden="true" /><span>{label}<small className="block text-[12px] leading-[1.3]">Not supplied</small></span></span>)}</div>
       </div>

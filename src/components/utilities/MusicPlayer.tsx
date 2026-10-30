@@ -35,7 +35,7 @@ export default function MusicPlayer() {
 
   return (
     <>
-      <audio ref={audio} src="/song/DaddysHome.mp3" autoPlay loop preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => { setPlaying(false); setFailed(true); }} />
+      <audio ref={audio} data-portfolio-music src="/song/DaddysHome.mp3" autoPlay loop preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => { setPlaying(false); setFailed(true); }} />
       <button type="button" className={preferenceControl} data-sound-control onClick={toggle} aria-label={playing ? "Mute music" : "Play music"} aria-pressed={playing} title={failed ? "Playback unavailable. Try again." : playing ? "Mute music" : "Play music"}>
         {playing ? <FiVolume2 aria-hidden="true" /> : <FiVolumeX aria-hidden="true" />}
       </button>
