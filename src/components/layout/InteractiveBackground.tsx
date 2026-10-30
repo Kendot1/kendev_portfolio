@@ -2,229 +2,113 @@
 
 import { useEffect, useRef } from "react";
 
-
-type Fragment = { x: number; y: number; alpha: number; dx: number; dy: number };
-type Cell = { x: number; y: number; amount: number; fragments: Fragment[] };
-
-const CELL_SIZE = 16;
-const FRAGMENT_SIZE = 4;
-const RADIUS = 88;
-const CONTENT = "a, button, input, textarea, select, summary, dialog, .site-header, .hero-copy, figure, img, h1, h2, h3, h4, p, .logo-grid, .education-content, .project-entry-copy, .certification-copy";
+type Cell = { x: number; y: number; seed: number; heat: number; touched: number };
+const SPACING = 18;
+const RADIUS = 100;
+const FADE_MS = 1400;
+const CONTROLS = "a,button,input,textarea,select,summary,dialog,.site-header";
 
 export default function InteractiveBackground() {
   const canvas = useRef<HTMLCanvasElement>(null);
-
   useEffect(() => {
     const surface = canvas.current;
-    const context = surface?.getContext("2d", { willReadFrequently: true });
-    const artwork = document.createElement("canvas");
-    const drawing = artwork.getContext("2d", { willReadFrequently: true });
-    if (!surface || !context || !drawing) return;
-
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    const finePointer = matchMedia("(any-hover: hover) and (any-pointer: fine)");
-    const cells = new Map<number, Cell>();
-    let width = 0;
-    let height = 0;
-    let left = 0;
-    let top = 0;
-    let columns = 0;
-    let pixels: Uint8ClampedArray<ArrayBufferLike>;
-    let pointer: { x: number; y: number } | null = null;
-    let frame = 0;
-    let previousTime = 0;
-    let signal = "rgb(49, 143, 133)";
-
-    function schedule() {
-      if (!frame) frame = requestAnimationFrame(paint);
-    }
-
-    function makeCell(x: number, y: number): Cell {
-      const fragments: Fragment[] = [];
-      const angle = Math.atan2(y + CELL_SIZE / 2 - pointer!.y, x + CELL_SIZE / 2 - pointer!.x);
-      for (let dy = 0; dy < CELL_SIZE; dy += FRAGMENT_SIZE) {
-        for (let dx = 0; dx < CELL_SIZE; dx += FRAGMENT_SIZE) {
-          let alpha = 0;
-          for (let py = y + dy; py < Math.min(y + dy + FRAGMENT_SIZE, height); py++) {
-            for (let px = x + dx; px < Math.min(x + dx + FRAGMENT_SIZE, width); px++) {
-              alpha = Math.max(alpha, pixels[(py * width + px) * 4 + 3] / 255);
-            }
-          }
-          if (!alpha) continue;
-          const seed = Math.sin((x + dx) * 12.9898 + (y + dy) * 78.233) * 43758.5453;
-          const spread = seed - Math.floor(seed);
-          const direction = angle + (spread - 0.5) * 1.8;
-          const distance = 12 + spread * 24;
-          fragments.push({ x: x + dx, y: y + dy, alpha, dx: Math.cos(direction) * distance, dy: Math.sin(direction) * distance });
-        }
-      }
-      return { x, y, amount: 0, fragments };
-    }
-
-    function paint(time: number) {
-      if (!context) return;
+    const ctx = surface?.getContext("2d", { willReadFrequently: true });
+    if (!surface || !ctx) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const fine = matchMedia("(hover: hover) and (pointer: fine)");
+    const scheme = matchMedia("(prefers-color-scheme: dark)");
+    let cells: Cell[] = [];
+    let width = 0, height = 0, left = 0, top = 0, frame = 0, columns = 0;
+    let ink = "", accent = "";
+    let last: { x: number; y: number } | null = null;
+    function schedule() { if (!frame && !document.hidden) frame = requestAnimationFrame(paint); }
+    function paint(now: number) {
       frame = 0;
-      const elapsed = previousTime ? Math.min(64, time - previousTime) : 16;
-      previousTime = time;
-      if (pointer) {
-        for (let row = Math.max(0, Math.floor((pointer.y - RADIUS) / CELL_SIZE)); row <= Math.min(Math.ceil(height / CELL_SIZE) - 1, Math.floor((pointer.y + RADIUS) / CELL_SIZE)); row++) {
-          for (let column = Math.max(0, Math.floor((pointer.x - RADIUS) / CELL_SIZE)); column <= Math.min(columns - 1, Math.floor((pointer.x + RADIUS) / CELL_SIZE)); column++) {
-            const key = row * columns + column;
-            if (!cells.has(key)) cells.set(key, makeCell(column * CELL_SIZE, row * CELL_SIZE));
+      ctx!.clearRect(0, 0, width, height);
+      let active = false;
+      for (const cell of cells) {
+        const age = now - cell.touched;
+        const heat = age < FADE_MS ? cell.heat * Math.pow(1 - age / FADE_MS, 2) : 0;
+        ctx!.fillStyle = ink;
+        ctx!.beginPath(); ctx!.arc(cell.x, cell.y, 0.65, 0, Math.PI * 2); ctx!.fill();
+        if (heat < 0.002) continue;
+        active = true;
+        // Fixed centers: interpolate polygon outlines rather than scattering particles.
+        const phase = (age / 360 + cell.seed) % 3;
+        const shape = Math.floor(phase);
+        const blend = phase - shape;
+        const ease = blend * blend * (3 - 2 * blend);
+        const size = 1 + 3.2 * Math.sqrt(heat);
+        ctx!.fillStyle = accent; ctx!.globalAlpha = heat * 0.8;
+        ctx!.beginPath();
+        for (let i = 0; i < 24; i++) {
+          const angle = i / 24 * Math.PI * 2 - Math.PI / 2;
+          function radius(kind: number) {
+            if (kind === 0) return 1;
+            const sides = kind === 1 ? 3 : 4;
+            const sector = Math.PI * 2 / sides;
+            const local = ((angle + Math.PI / 2 + sector / 2) % sector + sector) % sector - sector / 2;
+            return Math.cos(Math.PI / sides) / Math.cos(local);
           }
+          const distance = (radius(shape) * (1 - ease) + radius((shape + 1) % 3) * ease) * size;
+          const x = cell.x + Math.cos(angle) * distance, y = cell.y + Math.sin(angle) * distance;
+          if (!i) ctx!.moveTo(x, y); else ctx!.lineTo(x, y);
         }
+        ctx!.closePath(); ctx!.fill(); ctx!.globalAlpha = 1;
       }
-      context.clearRect(0, 0, width, height);
-      context.drawImage(artwork, 0, 0);
-      let settling = false;
-      context.fillStyle = signal;
-      for (const [key, cell] of cells) {
-        const distance = pointer ? Math.hypot(cell.x + CELL_SIZE / 2 - pointer.x, cell.y + CELL_SIZE / 2 - pointer.y) : RADIUS;
-        const proximity = Math.max(0, Math.min(1, (RADIUS - distance) / 44));
-        const target = proximity * proximity * (3 - 2 * proximity);
-        if (Math.abs(target - cell.amount) < 0.002) cell.amount = target;
-        else {
-          cell.amount += (target - cell.amount) * (1 - Math.exp(-elapsed / (target > cell.amount ? 45 : 85)));
-          settling = true;
-        }
-        if (!cell.amount) { cells.delete(key); continue; }
-        const cellWidth = Math.min(CELL_SIZE, width - cell.x);
-        const cellHeight = Math.min(CELL_SIZE, height - cell.y);
-        context.clearRect(cell.x, cell.y, cellWidth, cellHeight);
-        context.globalAlpha = 1 - cell.amount;
-        context.drawImage(artwork, cell.x, cell.y, cellWidth, cellHeight, cell.x, cell.y, cellWidth, cellHeight);
-        context.globalAlpha = 1;
-      }
-      // Paint debris after clearing every cell so neighboring tiles cannot erase it.
-      for (const cell of cells.values()) {
-        for (const fragment of cell.fragments) {
-          context.globalAlpha = fragment.alpha * cell.amount * 0.9;
-          const x = Math.round((fragment.x + fragment.dx * cell.amount) / FRAGMENT_SIZE) * FRAGMENT_SIZE;
-          const y = Math.round((fragment.y + fragment.dy * cell.amount) / FRAGMENT_SIZE) * FRAGMENT_SIZE;
-          context.fillRect(x, y, 3, 3);
-        }
-      }
-      context.globalAlpha = 1;
-      if (settling) schedule();
-      else previousTime = 0;
+      if (active) schedule();
     }
-
     function resize() {
-      if (!surface || !context || !drawing) return;
-      const bounds = surface.getBoundingClientRect();
-      // Print preview and hidden layouts can temporarily report no drawable area.
-      if (bounds.width < 1 || bounds.height < 1) {
-        cancelAnimationFrame(frame);
-        frame = 0;
-        previousTime = 0;
-        pointer = null;
-        cells.clear();
-        return;
-      }
-      left = bounds.left;
-      top = bounds.top;
-      width = Math.round(bounds.width);
-      height = Math.round(bounds.height);
-      columns = Math.ceil(width / CELL_SIZE);
+      cancelAnimationFrame(frame); frame = 0; last = null;
+      const rect = surface!.getBoundingClientRect(); width = Math.round(rect.width); height = Math.round(rect.height); left = rect.left; top = rect.top;
+      if (!width || !height) return;
       const ratio = Math.min(devicePixelRatio || 1, 2);
-      surface.width = Math.round(width * ratio);
-      surface.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      artwork.width = width;
-      artwork.height = height;
-      signal = getComputedStyle(surface).color;
-      // Continuous neural connections at rest; only the hovered area becomes pixels.
-      const nodes = Array.from({ length: Math.ceil(height / 80) + 2 }, (_, row) =>
-        Array.from({ length: Math.ceil(width / 96) + 2 }, (_, column) => ({
-          x: column * 96 + (row % 2) * 48 - 48 + Math.sin(row * 3 + column) * 14,
-          y: row * 80 - 40 + Math.cos(column * 2 + row) * 14,
-        })),
-      );
-      const opacity = (x: number) => 0.025 + 0.1 * Math.pow(Math.max(0, 1 - Math.min(x, width - x) / 260), 2);
-      drawing.lineWidth = 0.8;
-      nodes.forEach((row, rowIndex) => row.forEach((node, column) => {
-        const neighbors = [row[column + 1], nodes[rowIndex + 1]?.[column]];
-        if ((rowIndex + column) % 3 === 0) neighbors.push(nodes[rowIndex + 1]?.[column + 1]);
-        for (const neighbor of neighbors) {
-          if (!neighbor) continue;
-          drawing.strokeStyle = signal;
-          drawing.globalAlpha = opacity((node.x + neighbor.x) / 2);
-          drawing.beginPath();
-          drawing.moveTo(node.x, node.y);
-          drawing.lineTo(neighbor.x, neighbor.y);
-          drawing.stroke();
-        }
-        drawing.fillStyle = signal;
-        drawing.globalAlpha = opacity(node.x) * 1.5;
-        drawing.beginPath();
-        drawing.arc(node.x, node.y, 1.6, 0, Math.PI * 2);
-        drawing.fill();
-      }));
-      drawing.globalAlpha = 1;
-      pixels = drawing.getImageData(0, 0, width, height).data;
-      pointer = null;
-      cells.clear();
+      surface!.width = Math.round(width * ratio); surface!.height = Math.round(height * ratio); ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && scheme.matches);
+      ink = dark ? "rgba(168,178,181,.22)" : "rgba(93,105,110,.22)";
+      // Resolve the existing brand token through computed color (Canvas cannot parse light-dark()).
+      accent = getComputedStyle(surface!).color;
+      cells = []; columns = Math.ceil((width - SPACING / 2) / SPACING);
+      for (let y = 9, row = 0; y < height; y += SPACING, row++) for (let x = 9, col = 0; x < width; x += SPACING, col++) cells.push({ x, y, seed: (row * 7 + col * 11) % 3, heat: 0, touched: -FADE_MS });
       schedule();
     }
-
-    function restore() {
-      pointer = null;
-      if (cells.size) schedule();
+    function brush(x: number, y: number, now: number) {
+      const from = last ?? { x, y };
+      const dx = x - from.x, dy = y - from.y;
+      const length = dx * dx + dy * dy;
+      const minCol = Math.max(0, Math.floor((Math.min(from.x, x) - RADIUS) / SPACING));
+      const maxCol = Math.min(columns - 1, Math.ceil((Math.max(from.x, x) + RADIUS) / SPACING));
+      const minRow = Math.max(0, Math.floor((Math.min(from.y, y) - RADIUS) / SPACING));
+      const maxRow = Math.min(Math.ceil(height / SPACING) - 1, Math.ceil((Math.max(from.y, y) + RADIUS) / SPACING));
+      for (let row = minRow; row <= maxRow; row++) for (let col = minCol; col <= maxCol; col++) {
+        const cell = cells[row * columns + col]; if (!cell) continue;
+        const t = length ? Math.max(0, Math.min(1, ((cell.x - from.x) * dx + (cell.y - from.y) * dy) / length)) : 0;
+        const distance = Math.hypot(cell.x - from.x - t * dx, cell.y - from.y - t * dy);
+        if (distance >= RADIUS) continue;
+        const current = cell.heat * Math.max(0, 1 - (now - cell.touched) / FADE_MS) ** 2;
+        cell.heat = Math.max(current, (1 - distance / RADIUS) ** 1.3); cell.touched = now;
+      }
     }
-
     function move(event: PointerEvent) {
-      if (reducedMotion.matches || !finePointer.matches || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
-      const x = event.clientX - left;
-      const y = event.clientY - top;
-      if (x < 0 || x >= width || y < 0 || y >= height || (event.target instanceof Element && event.target.closest(CONTENT))) { restore(); return; }
-      pointer = { x, y };
-      schedule();
+      if (reduced.matches || !fine.matches || event.pointerType !== "mouse" || document.hidden) return;
+      const x = event.clientX - left, y = event.clientY - top;
+      if (x < 0 || y < 0 || x >= width || y >= height || document.querySelector("dialog[open]") || document.getSelection()?.toString() || (event.target instanceof Element && event.target.closest(CONTROLS))) { last = null; return; }
+      brush(x, y, performance.now()); last = { x, y }; schedule();
     }
-
-    function leave(event: PointerEvent) {
-      if (!event.relatedTarget) restore();
-    }
-
-    function preferenceChanged() {
-      pointer = null;
-      cells.clear();
-      schedule();
-    }
-
-    function visibilityChanged() {
-      if (document.hidden) {
-        cancelAnimationFrame(frame);
-        frame = 0;
-        previousTime = 0;
-        pointer = null;
-        cells.clear();
-      } else resize();
-    }
-
-    const observer = new ResizeObserver(resize);
-    observer.observe(surface);
-    const themeObserver = new MutationObserver(resize);
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    document.addEventListener("pointermove", move, { passive: true });
-    document.addEventListener("pointerout", leave, { passive: true });
-    window.addEventListener("blur", restore);
-    window.addEventListener("scroll", restore, { passive: true });
-    document.addEventListener("visibilitychange", visibilityChanged);
-    reducedMotion.addEventListener("change", preferenceChanged);
-    finePointer.addEventListener("change", preferenceChanged);
+    function clearPointer() { last = null; }
+    function leave(event: PointerEvent) { if (!event.relatedTarget) clearPointer(); }
+    function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = null; } else resize(); }
+    const observer = new ResizeObserver(resize); observer.observe(surface);
+    const theme = new MutationObserver(resize); theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    document.addEventListener("pointermove", move, { passive: true }); document.addEventListener("pointerout", leave, { passive: true });
+    window.addEventListener("blur", clearPointer); window.addEventListener("scroll", clearPointer, { passive: true }); document.addEventListener("visibilitychange", visibility);
+    reduced.addEventListener("change", resize); fine.addEventListener("change", resize); scheme.addEventListener("change", resize);
     return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      themeObserver.disconnect();
-      document.removeEventListener("pointermove", move);
-      document.removeEventListener("pointerout", leave);
-      window.removeEventListener("blur", restore);
-      window.removeEventListener("scroll", restore);
-      document.removeEventListener("visibilitychange", visibilityChanged);
-      reducedMotion.removeEventListener("change", preferenceChanged);
-      finePointer.removeEventListener("change", preferenceChanged);
+      cancelAnimationFrame(frame); observer.disconnect(); theme.disconnect();
+      document.removeEventListener("pointermove", move); document.removeEventListener("pointerout", leave); window.removeEventListener("blur", clearPointer); window.removeEventListener("scroll", clearPointer); document.removeEventListener("visibilitychange", visibility);
+      reduced.removeEventListener("change", resize); fine.removeEventListener("change", resize); scheme.removeEventListener("change", resize);
     };
   }, []);
-
-  return <canvas ref={canvas} className="pointer-events-none fixed inset-y-0 right-0 left-[var(--rail)] -z-10 h-full w-[calc(100%_-_var(--rail))] select-none text-network opacity-[var(--network-opacity)] tablet:left-0 tablet:w-full mobile:opacity-[calc(var(--network-opacity)_*_0.65)] print:hidden" data-interactive-background aria-hidden="true" />;
+  return <canvas ref={canvas} className="pointer-events-none fixed inset-y-0 right-0 left-[var(--rail)] -z-10 h-full w-[calc(100%_-_var(--rail))] select-none text-network tablet:left-0 tablet:w-full print:hidden" data-interactive-background aria-hidden="true" />;
 }
+
