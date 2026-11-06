@@ -4,7 +4,7 @@ import { experience } from "@/data/experience";
 export const terminalCommands = [
   { name: "about", question: "Who is Kenneth?", answer: `${portfolioOwner.name}\n${portfolioOwner.roles.join(" | ")}\n\n${portfolioOwner.introduction}` },
   { name: "projects", question: "What have you built?", answer: featuredProjects.map(project => `${project.title}\n  ${project.summary}`).join("\n\n") },
-  { name: "experience", question: "What is your development experience?", answer: experience.map(entry => `${entry.title} — ${entry.type}\n${entry.period}\n${entry.description}\n${entry.highlights.map(line => `  - ${line}`).join("\n")}`).join("\n\n") },
+  { name: "experience", question: "What is your development experience?", answer: experience.map(entry => `${entry.title} — ${entry.type}\n${entry.period}${entry.location ? `\n${entry.location}` : ""}\n${entry.description}\n${entry.highlights.map(line => `  - ${line}`).join("\n")}`).join("\n\n") },
   { name: "stack", question: "What technologies do you use?", answer: `FOODCAST core stack:\n${featuredProjects[0].techStack.join(", ")}\n\nSee the Stack section for my broader tools and technologies.` },
   { name: "education", question: "Where do you study?", answer: `${education.institution}\n${education.program}\n${education.period}` },
   { name: "achievements", question: "What are your academic and competition achievements?", answer: [...education.honors.map(honor => `${honor.title} — ${honor.period}`), ...education.achievements.map(entry => `${entry.title} — ${entry.date.trim()}\n  ${entry.description}`)].join("\n\n") },
