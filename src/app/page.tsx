@@ -4,6 +4,7 @@ import Experience from "@/components/sections/Experience";
 import Contact from "@/components/sections/Contact";
 import GithubHistory from "@/components/sections/GithubHistory";
 import Hero from "@/components/sections/Hero";
+
 import Projects from "@/components/sections/Projects";
 import StackShowcase from "@/components/sections/StackShowcase";
 import { backgroundSections, education } from "@/data/portfolio";

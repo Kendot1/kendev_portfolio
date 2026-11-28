@@ -5,6 +5,7 @@ import "@/styles/globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import InteractiveBackground from "@/components/layout/InteractiveBackground";
+import LoadingScreen from "@/components/utilities/LoadingScreen";
 import { themeInitializationScript } from "@/lib/theme";
 import { portfolioOwner } from "@/data/portfolio";
 import { siteOrigin, isPublicSite } from "@/lib/site";
@@ -13,6 +14,6 @@ const pixelFont = Pixelify_Sans({ weight: "400", subsets: ["latin"], variable: "
 export const metadata: Metadata = { metadataBase: new URL(siteOrigin), title: "Kenneth Bitun | AI Engineer & Full-Stack Developer", description: portfolioOwner.introduction, alternates: { canonical: "/" }, robots: { index: isPublicSite, follow: true } };
 export const viewport: Viewport = { themeColor: "#f5f4ef", colorScheme: "light dark" };
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeInitializationScript }} /></head><body className={`${bodyFont.variable} ${pixelFont.variable}`}><InteractiveBackground /><a className="skip-link fixed top-3 left-4 z-100 -translate-y-[180%] bg-ink px-5 py-3 text-paper focus:translate-y-0" href="#main-content">Skip to content</a><Navbar name={portfolioOwner.name} /><main className="ml-[var(--rail)] tablet:ml-0 print:m-0" id="main-content" tabIndex={-1}>{children}</main><Footer /></body></html>;
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeInitializationScript }} /></head><body className={`${bodyFont.variable} ${pixelFont.variable}`}><LoadingScreen /><InteractiveBackground /><a className="skip-link fixed top-3 left-4 z-100 -translate-y-[180%] bg-ink px-5 py-3 text-paper focus:translate-y-0" href="#main-content">Skip to content</a><Navbar name={portfolioOwner.name} /><main className="ml-[var(--rail)] tablet:ml-0 print:m-0" id="main-content" tabIndex={-1}>{children}</main><Footer /></body></html>;
 }
 

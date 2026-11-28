@@ -1,38 +1,75 @@
 import Image from "next/image";
 import { featuredProjects } from "@/data/portfolio";
 import { pageShell, sectionHeading, sectionNumber, sectionSpacing } from "@/lib/styles";
+import ProjectDeck from "./ProjectDeck";
+import styles from "./ProjectDeck.module.css";
 
-const previewBackgrounds: Record<string, string> = {
-  "supremo-barber": "bg-preview-supremo",
-  "daddy-bons-kitchen": "bg-preview-kitchen",
-  lucent: "bg-preview-lucent",
-};
-const projectLink = "inline-flex min-h-11 items-center gap-2 text-[14px]";
+const projectLink = "inline-flex min-h-11 items-center gap-2 text-[14px] underline decoration-line hover:decoration-current";
+
+function ConceptVisual({ project }: { project: string }) {
+  return (
+    <div className={styles.concept}>
+      <span className={styles.conceptLabel}>Interface concept</span>
+      {project === "supremo-barber" ? (
+        <div className={styles.mockup} role="img" aria-label="A booking calendar with Friday selected and an appointment time displayed">
+          <div aria-hidden="true">
+            <div className={styles.mockHeader}><strong>Book a haircut</strong><span>Choose a day</span></div>
+            <div className={styles.week}>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, index) => (
+              <div key={day}><small>{day}</small><span data-marked={index === 4}>{12 + index}</span></div>
+            ))}</div>
+            <div className={styles.mockFooter}><span>Selected time</span><strong>2:30 PM</strong></div>
+          </div>
+        </div>
+      ) : project === "daddy-bons-kitchen" ? (
+        <div className={styles.mockup} role="img" aria-label="Dinner reservation time slots with 7:00 PM selected">
+          <div aria-hidden="true">
+            <div className={styles.mockHeader}><strong>Reserve a table</strong><span>Dinner · 2 guests</span></div>
+            <div className={styles.slots}>{["6:00", "6:30", "7:00", "7:30", "8:00", "8:30"].map(time => (
+              <span data-marked={time === "7:00"} key={time}>{time} PM</span>
+            ))}</div>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.mockup} role="img" aria-label="A trade journal entry showing direction, setup, and a review note">
+          <div aria-hidden="true">
+            <div className={styles.mockHeader}><strong>Trade journal</strong><span>Example entry</span></div>
+            <div className={styles.trade}><div><span>Direction</span><strong>Long</strong></div><div><span>Setup</span><strong>Breakout</strong></div></div>
+            <div className={styles.mockFooter}><span>Review note</span><strong>Wait for the retest.</strong></div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Projects() {
   return (
     <section id="work" className={`${sectionSpacing} work-section`} aria-labelledby="work-title">
       <div className={pageShell}>
         <h2 id="work-title" className={sectionHeading}><span className={sectionNumber}>01</span>Projects</h2>
-        <div className="consistent-projects">
-          {featuredProjects.map(project => (
-            <article className="project-entry grid grid-cols-[180px_minmax(0,1fr)] items-start gap-6 border-t border-line py-[26px] first:border-t-0 mobile:grid-cols-[minmax(0,1fr)] mobile:gap-4" id={project.id} key={project.id}>
-              <div className={`project-preview preview-${project.id} flex aspect-[1.6] items-center justify-center overflow-hidden rounded-md border border-line ${previewBackgrounds[project.id] ?? "bg-preview"} mobile:aspect-[1.8]`}>
-                {project.image ? <Image className="h-full w-full object-contain [filter:brightness(var(--document-brightness))]" src={project.image} alt={project.imageAlt} width={1914} height={836} sizes="(max-width: 700px) 90vw, 180px" /> : <div className="project-type-preview flex flex-col items-center justify-center gap-3 p-3.5 text-center" aria-hidden="true"><span className="text-[20px] leading-[1.2] tracking-[-0.04em] mobile:text-[28px]">{project.title}</span><small className="text-[12px] text-preview-muted">Concept artwork</small></div>}
-              </div>
-              <div className="project-entry-copy">
-                <h3 className="text-[20px] font-medium tracking-[-0.025em]">{project.title}</h3>
-                <p className="mt-2 text-[16px] text-muted">{project.summary}</p>
-                {(project.liveUrl || project.githubUrl) && <div className="project-links mt-1.5 flex flex-wrap gap-4">
+      </div>
+      <ProjectDeck projects={featuredProjects.map(project => ({ id: project.id, title: project.title, index: project.index }))}>
+        {featuredProjects.map(project => (
+          <div className={styles.face} key={project.id}>
+            <div className={styles.visual}>
+              {project.id === "foodcast" ? (
+                <Image className="h-full w-full object-contain [filter:brightness(var(--document-brightness))]" src="/projects/foodcast-forecast.webp" width={813} height={580} sizes="(width < 550px) 85vw, 360px" alt="Foodcast’s Market Price Forecast chart, with daily, weekly, and monthly views and separate lines for actual and predicted prices." />
+              ) : <ConceptVisual project={project.id} />}
+            </div>
+            <div className={styles.copy}>
+              <p className={styles.category}>{project.category}</p>
+              <h3 id={`${project.id}-title`} className={styles.title}>{project.title}</h3>
+              <p className="text-muted">{project.summary}</p>
+              {(project.liveUrl || project.githubUrl) && (
+                <div className="flex flex-wrap gap-x-4">
                   {project.liveUrl && <a className={projectLink} href={project.liveUrl} target="_blank" rel="noopener noreferrer">Live preview <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>}
                   {project.githubUrl && <a className={projectLink} href={project.githubUrl} target="_blank" rel="noopener noreferrer">Source code <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>}
-                </div>}
-              </div>
-            </article>
-          ))}
-        </div>
-      </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </ProjectDeck>
     </section>
   );
 }
-
