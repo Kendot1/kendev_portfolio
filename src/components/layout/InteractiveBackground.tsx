@@ -2,134 +2,444 @@
 
 import { useEffect, useRef } from "react";
 
-type Cell = { x: number; y: number; heat: number; touched: number };
-const SPACING = 18;
-const RADIUS = 82;
-const FADE_MS = 480;
-const IDLE_MS = 2300;
-const CONTROLS = "a,button,input,textarea,select,summary,dialog,.site-header";
+// Particle type for the glitter trail
+type Particle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  born: number;
+  duration: number;
+  isGlint: boolean;
+  size: number;
+  rotation: number;
+  color: string;
+};
+
+// Dotted contour point
+type ContourDot = {
+  x: number;
+  y: number;
+  radius: number;
+  alpha: number;
+};
+
+const MAX_PARTICLES = 60;
+const FADE_DURATION_MS = 300;
 
 export default function InteractiveBackground() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const surface = canvas.current;
-    const ctx = surface?.getContext("2d", { willReadFrequently: true });
-    if (!surface || !ctx) return;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const fine = matchMedia("(hover: hover) and (pointer: fine)");
-    const scheme = matchMedia("(prefers-color-scheme: dark)");
-    let cells: Cell[] = [];
-    let width = 0, height = 0, left = 0, top = 0, frame = 0, columns = 0;
-    let idleTimer = 0, lastActivity = 0;
-    let running = false;
-    let ink = "", accent = "";
-    let last: { x: number; y: number } | null = null;
-    function wake() {
-      if (document.hidden || reduced.matches) return;
-      running = true;
-      lastActivity = performance.now();
-      window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => { running = false; idleTimer = 0; stopWhenIdle(); }, IDLE_MS);
-    }
-    function schedule() { if (!frame && !document.hidden && !reduced.matches) frame = requestAnimationFrame(paint); }
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-    function stopWhenIdle() {
-      idleTimer = 0;
-      if (running || document.hidden) return;
-      const now = performance.now();
-      if (cells.some((cell) => cell.heat > 0 && now - cell.touched < FADE_MS)) {
-        idleTimer = window.setTimeout(stopWhenIdle, 50);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
+
+    // Media query checks
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
+    const forcedColors = matchMedia("(forced-colors: active)");
+    const colorSchemeDark = matchMedia("(prefers-color-scheme: dark)");
+
+    let width = 0;
+    let height = 0;
+    let animFrame = 0;
+    let isDark = false;
+
+    // Theme color tokens: soft graphite in light mode, muted slate in dark mode
+    let dotColor = "rgba(42, 50, 56, 0.16)";
+    let contourDots: ContourDot[] = [];
+
+    // Pointer state (kept strictly outside React state)
+    let pointerX = -100;
+    let pointerY = -100;
+    let isPointerMoving = false;
+    let lastMoveTime = 0;
+    let isPointerInside = false;
+    let isInteracting = false; // hover on links/buttons/inputs/text
+
+    // Particles array
+    const particles: Particle[] = [];
+
+    // Custom Arrow Cursor: sharp arrow with tip at (0,0) and teal diamond accent
+    function drawCustomCursor(cx: number, cy: number, currentDark: boolean) {
+      if (cx < 0 || cy < 0 || !isPointerInside) return;
+      if (isInteracting) return; // Preserve native cursor cues for text/links/buttons
+
+      ctx!.save();
+      ctx!.translate(cx, cy);
+
+      // Arrow path: Tip at (0, 0)
+      ctx!.beginPath();
+      ctx!.moveTo(0, 0);
+      ctx!.lineTo(0, 15);
+      ctx!.lineTo(4, 11.5);
+      ctx!.lineTo(7.5, 17.5);
+      ctx!.lineTo(10, 16);
+      ctx!.lineTo(6.5, 10);
+      ctx!.lineTo(12, 10);
+      ctx!.closePath();
+
+      // Outer contrasting outline for high visibility in both themes
+      ctx!.lineWidth = 2.2;
+      ctx!.lineJoin = "round";
+      ctx!.strokeStyle = currentDark ? "#0d1117" : "#ffffff";
+      ctx!.stroke();
+
+      // Inner Arrow Fill
+      ctx!.fillStyle = currentDark ? "#e6edf3" : "#172126";
+      ctx!.fill();
+
+      // Teal diamond accent nestled near the arrow body (x: 4.5, y: 5.5)
+      ctx!.beginPath();
+      ctx!.moveTo(4.5, 3.5);
+      ctx!.lineTo(6.5, 5.5);
+      ctx!.lineTo(4.5, 7.5);
+      ctx!.lineTo(2.5, 5.5);
+      ctx!.closePath();
+
+      ctx!.fillStyle = "#167c70"; // Teal brand accent
+      ctx!.fill();
+      ctx!.lineWidth = 0.8;
+      ctx!.strokeStyle = currentDark ? "#97cdbf" : "#45c7b6";
+      ctx!.stroke();
+
+      ctx!.restore();
+    }
+
+    // Generate original dotted contour lines:
+    // Gather near outer edges and footer, fading before reaching main text column
+    function generateContourLines(w: number, h: number) {
+      const dots: ContourDot[] = [];
+      if (w <= 0 || h <= 0) return dots;
+
+      const centerMinX = w * 0.22;
+      const centerMaxX = w * 0.78;
+      const centerMaxY = h * 0.82;
+
+      // 1. Left Contours (gather near left outer edge)
+      const leftBands = 8;
+      for (let b = 0; b < leftBands; b++) {
+        const baseX = 15 + b * 22;
+        const totalPoints = Math.floor(h / 14);
+        for (let i = 0; i < totalPoints; i++) {
+          const y = i * 14 + (b % 2) * 7;
+          const curve = Math.sin(y * 0.008 + b) * 18 + Math.cos(y * 0.015) * 12;
+          const x = baseX + curve;
+
+          const distToCenter = Math.max(0, x - centerMinX);
+          const edgeAlpha = Math.max(0, 1 - (b / leftBands) * 1.1) * (1 - Math.min(1, distToCenter / 60));
+          if (edgeAlpha > 0.02 && (x < centerMinX + 40 || y > centerMaxY)) {
+            dots.push({
+              x,
+              y,
+              radius: 0.75 + (b % 3) * 0.25,
+              alpha: edgeAlpha * 0.85,
+            });
+          }
+        }
+      }
+
+      // 2. Right Contours (gather near right outer edge)
+      const rightBands = 9;
+      for (let b = 0; b < rightBands; b++) {
+        const baseX = w - 15 - b * 24;
+        const totalPoints = Math.floor(h / 14);
+        for (let i = 0; i < totalPoints; i++) {
+          const y = i * 14 + (b % 2) * 7;
+          const curve = Math.cos(y * 0.007 + b * 1.2) * 22 + Math.sin(y * 0.016) * 14;
+          const x = baseX + curve;
+
+          const distToCenter = Math.max(0, centerMaxX - x);
+          const edgeAlpha = Math.max(0, 1 - (b / rightBands) * 1.05) * (1 - Math.min(1, distToCenter / 70));
+          if (edgeAlpha > 0.02 && (x > centerMaxX - 40 || y > centerMaxY)) {
+            dots.push({
+              x,
+              y,
+              radius: 0.75 + (b % 3) * 0.25,
+              alpha: edgeAlpha * 0.85,
+            });
+          }
+        }
+      }
+
+      // 3. Footer Gathering Contours (gather near bottom)
+      const footerBands = 7;
+      for (let b = 0; b < footerBands; b++) {
+        const baseY = h - 12 - b * 20;
+        const totalPoints = Math.floor(w / 16);
+        for (let i = 0; i < totalPoints; i++) {
+          const x = i * 16 + (b % 2) * 8;
+          const curve = Math.sin(x * 0.01 + b) * 14 + Math.cos(x * 0.02) * 8;
+          const y = baseY + curve;
+
+          const distToCenter = Math.max(0, centerMaxY - y);
+          const footerAlpha = Math.max(0, 1 - (b / footerBands) * 1.1) * (1 - Math.min(1, distToCenter / 50));
+          if (footerAlpha > 0.02) {
+            dots.push({
+              x,
+              y,
+              radius: 0.8 + (b % 2) * 0.3,
+              alpha: footerAlpha * 0.9,
+            });
+          }
+        }
+      }
+
+      return dots;
+    }
+
+    // Spawn glitter particles behind moving cursor
+    function spawnParticles(fromX: number, fromY: number, toX: number, toY: number, now: number) {
+      if (reducedMotion.matches || forcedColors.matches || !finePointer.matches) return;
+
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1.5) return;
+
+      const count = Math.min(4, Math.max(1, Math.floor(dist / 8)));
+
+      for (let i = 0; i < count; i++) {
+        if (particles.length >= MAX_PARTICLES) {
+          particles.shift();
+        }
+
+        const t = i / count;
+        const scatterX = (Math.random() - 0.5) * 8;
+        const scatterY = (Math.random() - 0.5) * 8;
+        const px = fromX + dx * t + scatterX;
+        const py = fromY + dy * t + scatterY;
+
+        // Occasional 4-point glint (~22% probability)
+        const isGlint = Math.random() < 0.22;
+        const speed = 0.2 + Math.random() * 0.6;
+        const angle = Math.random() * Math.PI * 2;
+
+        const pColor = isDark
+          ? Math.random() < 0.35
+            ? "#45c7b6"
+            : "#ffffff"
+          : Math.random() < 0.35
+          ? "#167c70"
+          : "#3d474b";
+
+        particles.push({
+          x: px,
+          y: py,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.15,
+          born: now,
+          duration: FADE_DURATION_MS + (Math.random() - 0.5) * 50,
+          isGlint,
+          size: isGlint ? 2.8 + Math.random() * 1.5 : 1.0 + Math.random() * 1.2,
+          rotation: Math.random() * Math.PI,
+          color: pColor,
+        });
+      }
+    }
+
+    // Batched RAF render loop: stops once the last particle fades
+    function render(now: number) {
+      animFrame = 0;
+      ctx!.clearRect(0, 0, width, height);
+
+      // 1. Static dotted contour lines
+      ctx!.fillStyle = dotColor;
+      for (let i = 0; i < contourDots.length; i++) {
+        const dot = contourDots[i];
+        ctx!.globalAlpha = dot.alpha;
+        ctx!.beginPath();
+        ctx!.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
+        ctx!.fill();
+      }
+
+      // 2. Glitter trail particles
+      let hasActiveParticles = false;
+      if (!reducedMotion.matches && !forcedColors.matches && finePointer.matches) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          const age = now - p.born;
+
+          if (age >= p.duration) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          hasActiveParticles = true;
+          const life = 1 - age / p.duration;
+          const alpha = Math.pow(life, 1.4);
+
+          p.x += p.vx;
+          p.y += p.vy;
+
+          ctx!.save();
+          ctx!.globalAlpha = alpha;
+          ctx!.fillStyle = p.color;
+
+          if (p.isGlint) {
+            // 4-point sparkle star glint
+            ctx!.translate(p.x, p.y);
+            ctx!.rotate(p.rotation + (age / p.duration) * 0.4);
+            const s = p.size;
+            ctx!.beginPath();
+            ctx!.moveTo(0, -s);
+            ctx!.quadraticCurveTo(0, 0, s, 0);
+            ctx!.quadraticCurveTo(0, 0, 0, s);
+            ctx!.quadraticCurveTo(0, 0, -s, 0);
+            ctx!.quadraticCurveTo(0, 0, 0, -s);
+            ctx!.fill();
+          } else {
+            // Tiny crisp circular light point
+            ctx!.beginPath();
+            ctx!.arc(p.x, p.y, p.size * life, 0, Math.PI * 2);
+            ctx!.fill();
+          }
+          ctx!.restore();
+        }
+      }
+
+      // 3. Custom sharp arrow cursor (only when moving over canvas / default space)
+      if (!reducedMotion.matches && !forcedColors.matches && finePointer.matches && isPointerInside) {
+        drawCustomCursor(pointerX, pointerY, isDark);
+      }
+
+      // Stop rendering once pointer stops and all particles have faded
+      const recentlyMoved = now - lastMoveTime < 100;
+      if (hasActiveParticles || (isPointerMoving && recentlyMoved)) {
+        animFrame = requestAnimationFrame(render);
+      }
+    }
+
+    function requestRender() {
+      if (!animFrame) {
+        animFrame = requestAnimationFrame(render);
+      }
+    }
+
+    function resize() {
+      if (animFrame) {
+        cancelAnimationFrame(animFrame);
+        animFrame = 0;
+      }
+
+      const rect = canvas!.getBoundingClientRect();
+      width = Math.round(rect.width);
+      height = Math.round(rect.height);
+      if (!width || !height) return;
+
+      const ratio = Math.min(devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * ratio);
+      canvas!.height = Math.round(height * ratio);
+      ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      const themeAttr = document.documentElement.dataset.theme;
+      isDark = themeAttr === "dark" || (!themeAttr && colorSchemeDark.matches);
+
+      // Soft graphite on light canvas, muted slate on dark canvas
+      dotColor = isDark ? "rgba(148, 168, 180, 0.22)" : "rgba(42, 50, 56, 0.16)";
+
+      contourDots = generateContourLines(width, height);
+      render(performance.now());
+    }
+
+    function onPointerMove(e: PointerEvent) {
+      if (document.hidden) return;
+      if (!finePointer.matches || e.pointerType === "touch") return;
+
+      const rect = canvas!.getBoundingClientRect();
+      const newX = e.clientX - rect.left;
+      const newY = e.clientY - rect.top;
+
+      if (newX < 0 || newY < 0 || newX > width || newY > height) {
+        isPointerInside = false;
+        requestRender();
         return;
       }
-      cancelAnimationFrame(frame);
-      frame = 0;
-      paint(now);
-    }
-    function paint(now: number) {
-      frame = 0;
-      ctx!.clearRect(0, 0, width, height);
-      let active = false;
-      for (const cell of cells) {
-        const age = now - cell.touched;
-        const heat = reduced.matches ? cell.heat : age < FADE_MS ? cell.heat * Math.pow(1 - age / FADE_MS, 2) : 0;
-        ctx!.fillStyle = ink;
-        ctx!.beginPath(); ctx!.arc(cell.x, cell.y, 0.65, 0, Math.PI * 2); ctx!.fill();
-        if (heat <= 0.002) { cell.heat = 0; continue; }
-        active = true;
-        ctx!.save(); ctx!.globalAlpha = heat * 0.78; ctx!.fillStyle = accent;
-        ctx!.beginPath(); ctx!.arc(cell.x, cell.y, 0.65 + heat * 1.1, 0, Math.PI * 2); ctx!.fill();
-        ctx!.restore();
+
+      const target = e.target instanceof Element ? e.target : null;
+      // Preserve standard cursor cues for interactive elements, text selection, links
+      const isOverInteractive = Boolean(
+        target?.closest(
+          "a, button, input, textarea, select, summary, dialog, [role='button'], [role='tab'], [contenteditable='true']"
+        )
+      );
+      const isSelectingText = Boolean(document.getSelection()?.toString());
+      isInteracting = isOverInteractive || isSelectingText;
+
+      const now = performance.now();
+      isPointerInside = true;
+      isPointerMoving = true;
+      lastMoveTime = now;
+
+      if (pointerX >= 0 && pointerY >= 0) {
+        spawnParticles(pointerX, pointerY, newX, newY, now);
       }
-      if (active && (!running || now - lastActivity < IDLE_MS)) schedule();
+
+      pointerX = newX;
+      pointerY = newY;
+      requestRender();
     }
-    function resize() {
-      cancelAnimationFrame(frame); frame = 0;
-      window.clearTimeout(idleTimer); idleTimer = 0; running = false; last = null;
-      const rect = surface!.getBoundingClientRect(); width = Math.round(rect.width); height = Math.round(rect.height); left = rect.left; top = rect.top;
-      if (!width || !height) return;
-      const ratio = Math.min(devicePixelRatio || 1, 2);
-      surface!.width = Math.round(width * ratio); surface!.height = Math.round(height * ratio); ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && scheme.matches);
-      ink = dark ? "rgba(190,196,198,.24)" : "rgba(74,80,82,.24)";
-      // Grayscale highlights only; never introduce the reference's teal accent.
-      accent = dark ? "#d0d4d5" : "#555b5d";
-      cells = []; columns = Math.ceil(width / SPACING);
-      for (let y = 9; y < height; y += SPACING) for (let x = 9; x < width; x += SPACING) cells.push({ x, y, heat: 0, touched: -FADE_MS });
-      paint(performance.now());
+
+    function onPointerLeave() {
+      isPointerInside = false;
+      isPointerMoving = false;
+      requestRender();
     }
-    function brush(x: number, y: number, now: number) {
-      const from = last ?? { x, y };
-      const dx = x - from.x, dy = y - from.y;
-      const length = dx * dx + dy * dy;
-      const minCol = Math.max(0, Math.floor((Math.min(from.x, x) - RADIUS) / SPACING));
-      const maxCol = Math.min(columns - 1, Math.ceil((Math.max(from.x, x) + RADIUS) / SPACING));
-      const minRow = Math.max(0, Math.floor((Math.min(from.y, y) - RADIUS) / SPACING));
-      const maxRow = Math.min(Math.ceil(height / SPACING) - 1, Math.ceil((Math.max(from.y, y) + RADIUS) / SPACING));
-      for (let row = minRow; row <= maxRow; row++) for (let col = minCol; col <= maxCol; col++) {
-        const cell = cells[row * columns + col]; if (!cell) continue;
-        const t = length ? Math.max(0, Math.min(1, ((cell.x - from.x) * dx + (cell.y - from.y) * dy) / length)) : 0;
-        const distance = Math.hypot(cell.x - from.x - t * dx, cell.y - from.y - t * dy);
-        if (distance >= RADIUS) continue;
-        const current = cell.heat * Math.max(0, 1 - (now - cell.touched) / FADE_MS) ** 2;
-        cell.heat = Math.max(current, (1 - distance / RADIUS) ** 2.2); cell.touched = now;
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        if (animFrame) cancelAnimationFrame(animFrame);
+        animFrame = 0;
+        particles.length = 0;
+      } else {
+        resize();
       }
     }
-    function move(event: PointerEvent) {
-      if (document.hidden) return;
-      const target = event.target instanceof Element ? event.target : null;
-      const overIcon = target?.closest("svg, [data-cursor-effect]");
-      if (target?.closest(CONTROLS) && !overIcon) return;
-      if (!fine.matches && event.pointerType !== "touch") return;
-      const rect = surface!.getBoundingClientRect();
-      width = Math.round(rect.width); height = Math.round(rect.height); left = rect.left; top = rect.top;
-      const x = event.clientX - left, y = event.clientY - top;
-      if (x < 0 || y < 0 || x >= width || y >= height || document.querySelector("dialog[open]") || document.getSelection()?.toString()) { clearPointer(); return; }
-      if (reduced.matches) {
-        for (const cell of cells) {
-          const distance = Math.hypot(cell.x - x, cell.y - y);
-          cell.heat = distance < RADIUS ? (1 - distance / RADIUS) ** 2.2 : 0;
-        }
-        last = { x, y }; paint(performance.now()); return;
-      }
-      brush(x, y, performance.now()); last = { x, y }; wake(); schedule();
-    }
-    function clearPointer() { last = null; if (reduced.matches) { for (const cell of cells) cell.heat = 0; ctx!.clearRect(0, 0, width, height); } }
-    function leave(event: PointerEvent) { if (!event.relatedTarget) clearPointer(); }
-    function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; window.clearTimeout(idleTimer); idleTimer = 0; running = false; last = null; } else resize(); }
-    const observer = new ResizeObserver(resize); observer.observe(surface);
-    const theme = new MutationObserver(resize); theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    document.addEventListener("pointermove", move, { passive: true }); document.addEventListener("pointerout", leave, { passive: true });
-    window.addEventListener("blur", clearPointer); window.addEventListener("scroll", clearPointer, { passive: true }); document.addEventListener("visibilitychange", visibility);
-    reduced.addEventListener("change", resize); fine.addEventListener("change", resize); scheme.addEventListener("change", resize);
+
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(canvas);
+
+    const themeObserver = new MutationObserver(resize);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    window.addEventListener("blur", onPointerLeave);
+    window.addEventListener("visibilitychange", onVisibilityChange);
+    reducedMotion.addEventListener("change", resize);
+    finePointer.addEventListener("change", resize);
+    forcedColors.addEventListener("change", resize);
+    colorSchemeDark.addEventListener("change", resize);
+
+    resize();
+
     return () => {
-      cancelAnimationFrame(frame); window.clearTimeout(idleTimer); observer.disconnect(); theme.disconnect();
-      document.removeEventListener("pointermove", move); document.removeEventListener("pointerout", leave); window.removeEventListener("blur", clearPointer); window.removeEventListener("scroll", clearPointer); document.removeEventListener("visibilitychange", visibility);
-      reduced.removeEventListener("change", resize); fine.removeEventListener("change", resize); scheme.removeEventListener("change", resize);
+      if (animFrame) cancelAnimationFrame(animFrame);
+      resizeObserver.disconnect();
+      themeObserver.disconnect();
+      window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerleave", onPointerLeave);
+      window.removeEventListener("blur", onPointerLeave);
+      window.removeEventListener("visibilitychange", onVisibilityChange);
+      reducedMotion.removeEventListener("change", resize);
+      finePointer.removeEventListener("change", resize);
+      forcedColors.removeEventListener("change", resize);
+      colorSchemeDark.removeEventListener("change", resize);
     };
   }, []);
-  return <>
 
-    <canvas ref={canvas} className="pointer-events-none fixed inset-y-0 right-0 left-[var(--rail)] z-0 h-full w-[calc(100%_-_var(--rail))] select-none text-network tablet:left-0 tablet:w-full print:hidden" data-interactive-background aria-hidden="true" />
-  </>;
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full select-none print:hidden"
+      data-interactive-background
+      aria-hidden="true"
+    />
+  );
 }
 

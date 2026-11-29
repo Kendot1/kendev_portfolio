@@ -5,6 +5,8 @@ import MusicPlayer from "@/components/utilities/MusicPlayer";
 import PortfolioTerminal from "@/components/utilities/PortfolioTerminal";
 import ThemeToggle from "@/components/utilities/ThemeToggle";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import VisitorControls from "@/components/utilities/VisitorControls";
+import LivePresencePoke from "@/components/utilities/LivePresencePoke";
 import { FiDownload, FiMail, FiArrowUpRight, FiFolder, FiBriefcase, FiLayers, FiBookOpen, FiAward, FiMenu, FiX } from "react-icons/fi";
 import { portfolioContacts } from "@/data/portfolio";
 
@@ -93,8 +95,12 @@ export default function Navbar({ name }: { name: string }) {
       <div className="navigation-utilities flex flex-col gap-[3px] pt-4 tablet:border-t tablet:border-line" data-menu-open={open} aria-label="Portfolio utilities">
         <a className="flex min-h-11 items-center gap-2.5 px-2 py-1.5 text-[12px] tablet:min-h-12 tablet:w-full tablet:justify-start tablet:gap-3 tablet:p-2 tablet:text-left tablet:text-[14px] [&_svg]:size-[15px] tablet:[&_svg]:size-4" href="/resume.pdf" download="Kenneth-Bitun-Resume.pdf" title="Temporary PDF — resume being updated"><FiDownload aria-hidden="true" /><span>Resume</span></a>
         <PortfolioTerminal />
+        <VisitorControls />
       </div>
       <div id="contact" className="contact-dock mt-auto pt-8 tablet:static tablet:mt-4 tablet:border-t tablet:border-line tablet:pt-4" aria-label="Contact destinations">
+        <div className="mb-3 w-full">
+          <LivePresencePoke />
+        </div>
         <div className="preference-controls mb-4 flex w-max flex-row flex-nowrap items-center justify-start gap-0 rounded-xl border border-line/50 bg-transparent p-1" role="group" aria-label="Appearance and sound"><ThemeToggle /><MusicPlayer /></div>
         <p className="dock-label mb-3 text-[12px] text-muted tablet:hidden">Find me online</p>
         <div className="dock-links flex flex-col gap-[3px]">{contacts.map(({ label, href, Icon }) => href ? <a className="flex min-h-11 items-center gap-2.5 px-2 py-1.5 text-[12px] tablet:min-h-12 tablet:w-full tablet:gap-3 tablet:p-2 tablet:text-[14px] [&_svg]:size-[15px]" key={label} href={href} target={href.startsWith("mailto:") ? undefined : "_blank"} rel="noopener noreferrer"><Icon aria-hidden="true" /><span>{label}</span><FiArrowUpRight className="dock-arrow ml-auto" aria-hidden="true" /></a> : <span className="contact-unavailable flex min-h-11 items-center gap-2.5 px-2 py-1.5 text-[12px] text-muted [&_svg]:size-[15px]" key={label} title={`${label} address not yet supplied`}><Icon aria-hidden="true" /><span>{label}<small className="block text-[12px] leading-[1.3]">Not supplied</small></span></span>)}</div>
