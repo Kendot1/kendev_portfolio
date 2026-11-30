@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { FiEdit3 } from "react-icons/fi";
+import { FiAward } from "react-icons/fi";
 
 const TypingModal = dynamic(() => import("./TypingModal"), {
   ssr: false,
@@ -13,15 +13,15 @@ interface VisitorControlsProps {
 }
 
 export default function VisitorControls({ className = "" }: VisitorControlsProps) {
-  // Typing modal
-  const [typingOpen, setTypingOpen] = useState(false);
-  const typingButtonRef = useRef<HTMLButtonElement>(null);
+  // Leaderboard modal
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const leaderboardButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && (e.key === "j" || e.key === "J")) {
+      if (!e.defaultPrevented && !e.repeat && e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyJ") {
         e.preventDefault();
-        setTypingOpen((prev) => !prev);
+        setLeaderboardOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -34,23 +34,23 @@ export default function VisitorControls({ className = "" }: VisitorControlsProps
   return (
     <div
       className={`visitor-utilities flex flex-col gap-[3px] ${className}`}
-      aria-label="Visitor typing test"
+      aria-label="Visitor leaderboard"
     >
-      {/* Flat Typing test action row matching Resume and Terminal */}
+      {/* Flat Leaderboard action row matching Resume and Terminal */}
       <button
-        ref={typingButtonRef}
+        ref={leaderboardButtonRef}
         type="button"
-        onClick={() => setTypingOpen(true)}
+        onClick={() => setLeaderboardOpen(true)}
         className="flex min-h-11 w-full items-center justify-between gap-2.5 border-0 bg-transparent px-2 py-1.5 text-left text-[12px] text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 tablet:min-h-12 tablet:justify-between tablet:gap-3 tablet:rounded-none tablet:p-2 tablet:text-[14px]"
-        aria-label="Open Typing test"
+        aria-label="Open Leaderboard"
         aria-haspopup="dialog"
       >
         <span className="flex items-center gap-2.5 tablet:gap-3 whitespace-nowrap">
-          <FiEdit3
+          <FiAward
             className="size-[15px] shrink-0 text-ink tablet:size-4"
             aria-hidden="true"
           />
-          <span className="whitespace-nowrap">Typing test</span>
+          <span className="whitespace-nowrap">Leaderboard</span>
         </span>
 
         <span className="font-mono text-[10px] text-muted rounded border border-line/80 px-1 py-0.5 bg-active-surface/40 shrink-0">
@@ -58,17 +58,17 @@ export default function VisitorControls({ className = "" }: VisitorControlsProps
         </span>
       </button>
 
-      {/* Typing Modal (Loaded dynamically on demand) */}
-      {typingOpen && (
+      {/* Leaderboard View (Loaded dynamically on demand) */}
+      {leaderboardOpen && (
         <TypingModal
-          isOpen={typingOpen}
+          isOpen={leaderboardOpen}
           onClose={() => {
-            setTypingOpen(false);
+            setLeaderboardOpen(false);
             setTimeout(() => {
-              typingButtonRef.current?.focus();
+              leaderboardButtonRef.current?.focus();
             }, 50);
           }}
-          triggerRef={typingButtonRef}
+          triggerRef={leaderboardButtonRef}
         />
       )}
     </div>

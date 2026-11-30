@@ -3,7 +3,7 @@ import CommunityStudio from "@/components/community/CommunityStudio";
 
 export const metadata: Metadata = {
   title: "Community Studio | Kenneth Bitun",
-  description: "Explore Kenneth Bitun's 2D pixel studio. Inspect projects in the Project Lab, visit the Arcade, and wave at other visitors.",
+  description: "Explore Kenneth Bitun's 3D community studio. Inspect projects in the Project Lab, visit the Arcade, and wave at other visitors.",
 };
 
 export default function CommunityPage() {

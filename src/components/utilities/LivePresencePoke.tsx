@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { LuHand } from "react-icons/lu";
-import { PixelCharacterSvg } from "@/lib/PixelCharacterSvg";
-import { getStableOutfitId, CHARACTER_OUTFITS } from "@/lib/character-presets";
+import { AVATAR_EVENT, AVATAR_KEY, AvatarPortrait, avatarId, readAvatar } from "@/lib/studio-avatars";
 
 export default function LivePresencePoke() {
   // Live viewers state
   const [viewerCount, setViewerCount] = useState<number | null>(null);
   const [viewersUnavailable, setViewersUnavailable] = useState(false);
-  const [visitorOutfitId, setVisitorOutfitId] = useState<string>("cyber");
+  const [visitorOutfitId, setVisitorOutfitId] = useState<string>("explorer");
+  const [otherAvatars, setOtherAvatars] = useState<string[]>([]);
 
   // Poke state
   const [pokeCount, setPokeCount] = useState<number | null>(null);
@@ -44,7 +44,7 @@ export default function LivePresencePoke() {
     if (!bid) return;
 
     try {
-      const res = await fetch(`/api/presence?id=${encodeURIComponent(bid)}`, {
+      const res = await fetch(`/api/presence?id=${encodeURIComponent(bid)}&avatar=${readAvatar()}`, {
         cache: "no-store",
       });
       if (!res.ok) {
@@ -57,6 +57,7 @@ export default function LivePresencePoke() {
       } else {
         setViewersUnavailable(false);
         setViewerCount(Number(data.count) || 1);
+        setOtherAvatars(Array.isArray(data.avatars) ? data.avatars.map(avatarId).slice(0, 2) : []);
       }
     } catch {
       setViewersUnavailable(true);
@@ -136,7 +137,7 @@ export default function LivePresencePoke() {
 
     const timer = setTimeout(() => {
       if (!ignore) {
-        setVisitorOutfitId(getStableOutfitId(bid));
+        setVisitorOutfitId(readAvatar());
         sendHeartbeat();
         fetchPokeCount();
       }
@@ -150,12 +151,21 @@ export default function LivePresencePoke() {
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    const updateAvatar = (event: Event) => {
+      if (event instanceof StorageEvent && event.key !== AVATAR_KEY) return;
+      setVisitorOutfitId(event instanceof CustomEvent ? avatarId(event.detail) : readAvatar());
+      sendHeartbeat();
+    };
+    window.addEventListener(AVATAR_EVENT, updateAvatar);
+    window.addEventListener("storage", updateAvatar);
 
     return () => {
       ignore = true;
       clearTimeout(timer);
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(AVATAR_EVENT, updateAvatar);
+      window.removeEventListener("storage", updateAvatar);
     };
   }, [getOrCreateBrowserId, sendHeartbeat, fetchPokeCount]);
 
@@ -184,16 +194,14 @@ export default function LivePresencePoke() {
         }
       >
         <div className="flex -space-x-1.5 shrink-0 items-center">
-          {Array.from({ length: avatarDisplayCount }).map((_, i) => {
-            // First avatar is visitor's own stable character portrait, remaining are distinct presets
-            const outfit = i === 0 ? visitorOutfitId : CHARACTER_OUTFITS[(i + 1) % CHARACTER_OUTFITS.length].id;
+          {[visitorOutfitId, ...otherAvatars].slice(0, avatarDisplayCount).map((outfit, i) => {
             return (
               <div
                 key={i}
                 className="size-[18px] rounded-full border border-paper overflow-hidden shadow-2xs shrink-0 bg-surface flex items-center justify-center group-hover/viewers:scale-105 transition-transform"
                 style={{ zIndex: 3 - i }}
               >
-                <PixelCharacterSvg outfitId={outfit} size={18} isPortrait />
+                <AvatarPortrait id={outfit} className="size-full" />
               </div>
             );
           })}

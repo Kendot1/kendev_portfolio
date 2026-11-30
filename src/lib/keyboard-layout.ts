@@ -1,3 +1,92 @@
+export type KeyDef60 = {
+  code: string;
+  label: string;
+  subLabel?: string;
+  u: number;
+  isLarge?: boolean;
+  isModifier?: boolean;
+};
+
+// 60% ANSI mechanical keyboard layout (5 rows, 61 keys, exactly 15u per row)
+export const ANSI_60_ROWS: KeyDef60[][] = [
+  // Row 1: Esc, 1-0, -, =, Backspace (14 keys, 15u)
+  [
+    { code: "Escape", label: "ESC", subLabel: "`", u: 1, isModifier: true },
+    { code: "Digit1", label: "1", subLabel: "!", u: 1 },
+    { code: "Digit2", label: "2", subLabel: "@", u: 1 },
+    { code: "Digit3", label: "3", subLabel: "#", u: 1 },
+    { code: "Digit4", label: "4", subLabel: "$", u: 1 },
+    { code: "Digit5", label: "5", subLabel: "%", u: 1 },
+    { code: "Digit6", label: "6", subLabel: "^", u: 1 },
+    { code: "Digit7", label: "7", subLabel: "&", u: 1 },
+    { code: "Digit8", label: "8", subLabel: "*", u: 1 },
+    { code: "Digit9", label: "9", subLabel: "(", u: 1 },
+    { code: "Digit0", label: "0", subLabel: ")", u: 1 },
+    { code: "Minus", label: "-", subLabel: "_", u: 1 },
+    { code: "Equal", label: "=", subLabel: "+", u: 1 },
+    { code: "Backspace", label: "BACKSPACE", u: 2, isLarge: true, isModifier: true },
+  ],
+  // Row 2: Tab, QWERTY, [, ], \ (14 keys, 15u)
+  [
+    { code: "Tab", label: "TAB", u: 1.5, isLarge: true, isModifier: true },
+    { code: "KeyQ", label: "Q", u: 1 },
+    { code: "KeyW", label: "W", u: 1 },
+    { code: "KeyE", label: "E", u: 1 },
+    { code: "KeyR", label: "R", u: 1 },
+    { code: "KeyT", label: "T", u: 1 },
+    { code: "KeyY", label: "Y", u: 1 },
+    { code: "KeyU", label: "U", u: 1 },
+    { code: "KeyI", label: "I", u: 1 },
+    { code: "KeyO", label: "O", u: 1 },
+    { code: "KeyP", label: "P", u: 1 },
+    { code: "BracketLeft", label: "[", subLabel: "{", u: 1 },
+    { code: "BracketRight", label: "]", subLabel: "}", u: 1 },
+    { code: "Backslash", label: "\\", subLabel: "|", u: 1.5, isModifier: true },
+  ],
+  // Row 3: Caps, Home Row, Enter (13 keys, 15u)
+  [
+    { code: "CapsLock", label: "CAPS", u: 1.75, isLarge: true, isModifier: true },
+    { code: "KeyA", label: "A", u: 1 },
+    { code: "KeyS", label: "S", u: 1 },
+    { code: "KeyD", label: "D", u: 1 },
+    { code: "KeyF", label: "F", u: 1 },
+    { code: "KeyG", label: "G", u: 1 },
+    { code: "KeyH", label: "H", u: 1 },
+    { code: "KeyJ", label: "J", u: 1 },
+    { code: "KeyK", label: "K", u: 1 },
+    { code: "KeyL", label: "L", u: 1 },
+    { code: "Semicolon", label: ";", subLabel: ":", u: 1 },
+    { code: "Quote", label: "'", subLabel: "\"", u: 1 },
+    { code: "Enter", label: "ENTER", u: 2.25, isLarge: true, isModifier: true },
+  ],
+  // Row 4: Left Shift, Bottom Row, Right Shift (12 keys, 15u)
+  [
+    { code: "ShiftLeft", label: "SHIFT", u: 2.25, isLarge: true, isModifier: true },
+    { code: "KeyZ", label: "Z", u: 1 },
+    { code: "KeyX", label: "X", u: 1 },
+    { code: "KeyC", label: "C", u: 1 },
+    { code: "KeyV", label: "V", u: 1 },
+    { code: "KeyB", label: "B", u: 1 },
+    { code: "KeyN", label: "N", u: 1 },
+    { code: "KeyM", label: "M", u: 1 },
+    { code: "Comma", label: ",", subLabel: "<", u: 1 },
+    { code: "Period", label: ".", subLabel: ">", u: 1 },
+    { code: "Slash", label: "/", subLabel: "?", u: 1 },
+    { code: "ShiftRight", label: "SHIFT", u: 2.75, isLarge: true, isModifier: true },
+  ],
+  // Row 5: Modifiers & Space (8 keys, 15u)
+  [
+    { code: "ControlLeft", label: "CTRL", u: 1.25, isModifier: true },
+    { code: "MetaLeft", label: "WIN", u: 1.25, isModifier: true },
+    { code: "AltLeft", label: "ALT", u: 1.25, isModifier: true },
+    { code: "Space", label: "", u: 6.25, isLarge: true },
+    { code: "AltRight", label: "ALT", u: 1.25, isModifier: true },
+    { code: "MetaRight", label: "WIN", u: 1.25, isModifier: true },
+    { code: "ContextMenu", label: "FN", u: 1.25, isModifier: true },
+    { code: "ControlRight", label: "CTRL", u: 1.25, isModifier: true },
+  ],
+];
+
 export type KeyDef = {
   label: string;
   subLabel?: string;
