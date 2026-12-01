@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { FiVolume2, FiVolumeX } from "react-icons/fi";
 import { ANSI_60_ROWS } from "@/lib/keyboard-layout";
 import type { LeaderboardEntry } from "@/app/api/typing/leaderboard/route";
 import PixelLandscape from "@/components/layout/PixelLandscape";
 import styles from "@/styles/leaderboard.module.css";
+import { MAX_WORD_LENGTH, RANKED_SECONDS, scoreTyping } from "@/lib/typing-score";
+import { getRandomWords } from "@/lib/word-bank";
+
+type Mode = "ranked" | "practice";
+const duration = RANKED_SECONDS * 1000;
 
 type Period = "weekly" | "alltime";
 type Scores = { status: "ready"; entries: LeaderboardEntry[] } | { status: "loading" | "unavailable" };
@@ -46,6 +51,28 @@ export default function LeaderboardModal({ isOpen, onClose, triggerRef }: Leader
 }
 
 function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpen">) {
+  const [view, setView] = useState<"test" | "leaderboard">("test");
+  const [mode, setMode] = useState<Mode>("ranked");
+  const [attempt, setAttempt] = useState(0);
+  const [words, setWords] = useState<string[]>([]);
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [text, setText] = useState("");
+  const [started, setStarted] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const [nickname, setNickname] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [posted, setPosted] = useState(false);
+  const [postError, setPostError] = useState("");
+  const [shift, setShift] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const passage = useRef<HTMLDivElement>(null);
+  const cursor = useRef<HTMLSpanElement>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const publish = useRef<AbortController | null>(null);
+  const requestFocus = useRef(true);
+  const invokedByPointer = useRef(false);
   const [period, setPeriod] = useState<Period>("weekly");
   const [scores, setScores] = useState<Scores>({ status: "loading" });
   const [sound, setSound] = useState(false);
@@ -77,6 +104,49 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
 
   useEffect(() => {
     const controller = new AbortController();
+    if (mode === "ranked") void (async () => {
+      try {
+        const response = await fetch("/api/typing/challenge", { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (typeof data.challengeId !== "string" || !Array.isArray(data.words) || !data.words.length || data.targetDurationSec !== RANKED_SECONDS) throw new Error();
+        if (!controller.signal.aborted) { setChallenge(data.challengeId); setWords(data.words); }
+      } catch {
+        if (!controller.signal.aborted) { setOffline(true); setMode("practice"); setWords(getRandomWords(55)); }
+      }
+    })();
+    return () => controller.abort();
+  }, [attempt, mode]);
+
+  useEffect(() => () => publish.current?.abort(), []);
+
+  useEffect(() => {
+    if (started === null || finished) return;
+    const timer = setInterval(() => {
+      const time = performance.now() - started;
+      if (mode === "ranked" && time >= duration) { setElapsed(duration); setFinished(true); }
+      else setElapsed(time);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [started, finished, mode]);
+
+  useLayoutEffect(() => {
+    if (words.length && view === "test" && !finished && requestFocus.current) {
+      requestFocus.current = false;
+      if (matchMedia("(pointer: fine)").matches) input.current?.focus({ preventScroll: true });
+    }
+  }, [words, view, finished]);
+
+  useLayoutEffect(() => {
+    const parent = passage.current, caret = cursor.current;
+    if (parent && caret) parent.scrollTop = Math.max(0, caret.offsetTop - parent.clientHeight / 3);
+  }, [text, words, view]);
+
+  useEffect(() => { if (finished && view === "test") resultHeading.current?.focus({ preventScroll: true }); }, [finished, view]);
+
+  useEffect(() => {
+    if (view !== "leaderboard") return;
+    const controller = new AbortController();
     void (async () => {
       try {
         const response = await fetch(`/api/typing/leaderboard?period=${period}`, { cache: "no-store", signal: controller.signal });
@@ -92,7 +162,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
       }
     })();
     return () => controller.abort();
-  }, [period]);
+  }, [period, view]);
 
   useEffect(() => {
     const release = ({ code }: KeyboardEvent) => setPhysical(previous => {
@@ -109,6 +179,63 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
       window.removeEventListener("blur", reset);
     };
   }, []);
+
+  function restart(next: Mode = mode) {
+    publish.current?.abort();
+    requestFocus.current = true;
+    setMode(next); setAttempt(value => value + 1); setChallenge(null);
+    setWords(next === "practice" ? getRandomWords(55) : []);
+    if (next === "ranked") setOffline(false);
+    setText(""); setStarted(null); setElapsed(0); setFinished(false);
+    setPosting(false); setPosted(false); setPostError(""); setShift(false);
+  }
+
+  function updateText(value: string, now: number) {
+    if (!words.length || finished) return;
+    if (started !== null && mode === "ranked" && now - started >= duration) {
+      setElapsed(duration); setFinished(true); return;
+    }
+    const next = value.replace(/[^\x20-\x7e]/g, "").trimStart().replace(/ +/g, " ");
+    const parts = next.split(" ");
+    if (parts.length > words.length || parts.some(word => word.length > MAX_WORD_LENGTH)) return;
+    if (next && started === null) setStarted(now);
+    if (mode === "practice" && parts.length >= words.length - 5) setWords([...words, ...getRandomWords(30)]);
+    setText(next);
+  }
+
+  function typeKey(code: string, now: number) {
+    if (code === "ShiftLeft" || code === "ShiftRight") { setShift(!shift); return; }
+    const key = keys.get(code);
+    const char = code === "Space" ? " " : key?.label.length === 1
+      ? shift ? key.subLabel || key.label : key.label.toLowerCase() : "";
+    if (code === "Backspace") updateText(text.slice(0, -1), now);
+    else if (char) { updateText(text + char, now); setShift(false); }
+    // Keep the native keyboard closed when using the on-screen caps on touch.
+    if (matchMedia("(pointer: fine)").matches) input.current?.focus({ preventScroll: true });
+  }
+
+  const typed = text.split(" ");
+  const metrics = scoreTyping(words, typed, finished ? duration : Math.max(1000, elapsed));
+
+  async function postScore(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!challenge || posting || posted || !finished) return;
+    const controller = new AbortController();
+    publish.current = controller;
+    setPosting(true); setPostError("");
+    try {
+      const response = await fetch("/api/typing/submit", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeId: challenge, typedWords: typed, durationMs: duration, nickname, optInLeaderboard: true }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.published) throw new Error(data.error || "Could not post this score.");
+      setPosted(true);
+    } catch (error) {
+      if (!controller.signal.aborted) setPostError(error instanceof Error ? error.message : "Could not post this score.");
+    } finally { if (!controller.signal.aborted) setPosting(false); }
+  }
 
   function selectPeriod(next: Period) {
     if (next === period) return;
@@ -134,13 +261,11 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
   }
 
   function pressPhysical(event: ReactKeyboardEvent<HTMLDialogElement>) {
-    const { key, code } = event;
-    if (event.defaultPrevented || event.repeat || event.nativeEvent.isComposing || key === "Escape" || key === "Tab" || !keys.has(code)) return;
+    const { code } = event;
+    if (view !== "test" || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing || !keys.has(code)) return;
+    if (event.target !== input.current && !(event.target instanceof HTMLElement && event.target.dataset.code)) return;
     if ((event.altKey || event.metaKey || event.ctrlKey) && !/^(Alt|Meta|Control)(Left|Right)$/.test(code)) return;
-    if ((code === "Space" || code === "Enter") && event.target instanceof HTMLButtonElement) {
-      if (!event.target.dataset.code) return;
-      event.preventDefault();
-    }
+    if ((code === "Space" || code === "Enter") && event.target instanceof HTMLButtonElement) return;
     setPhysical(previous => new Set(previous).add(code));
     clickKey(code);
   }
@@ -160,7 +285,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
     ? "Leaderboard service temporarily unavailable." : "No scores recorded yet for this period.";
 
   return (
-    <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={titleId} onKeyDown={pressPhysical}
+    <dialog ref={dialogRef} data-typing-dialog className={styles.dialog} aria-labelledby={titleId} onKeyDown={pressPhysical}
       onCancel={event => { event.preventDefault(); onClose(); }}>
       <PixelLandscape variant="leaderboard" />
       <div className={styles.content}>
@@ -169,7 +294,13 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
           <button type="button" onClick={onClose} className={styles.control}>Close <span className={styles.muted}>· Esc</span></button>
         </header>
         <div className={styles.column}>
-          <h1 className={styles.title} id={titleId}>Leaderboard</h1>
+          <h1 className={styles.title} id={titleId}>Typing Test</h1>
+          <nav className={styles.views} aria-label="Typing views">
+            <button type="button" aria-pressed={view === "test"} onClick={() => { if (view !== "test") { requestFocus.current = true; setView("test"); } }}>Test</button>
+            <button type="button" aria-pressed={view === "leaderboard"} onClick={() => { if (view !== "leaderboard") { setScores({ status: "loading" }); setView("leaderboard"); } }}>Leaderboard</button>
+          </nav>
+          {view === "leaderboard" ? <>
+
           <div className={styles.tabs} role="tablist" aria-label="Score period">
             {periods.map(([value, label]) => (
               <button key={value} type="button" role="tab" id={`${tabsId}-${value}`} aria-controls={panelId}
@@ -193,22 +324,68 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
               </tbody>
             </table>
           </section>
+          </> : <>
+          <div className={styles.toolbar}>
+            <div className={styles.modes} role="group" aria-label="Test mode">
+              <button type="button" aria-pressed={mode === "ranked"} onClick={() => { if (mode !== "ranked") restart("ranked"); }}>30s ranked</button>
+              <button type="button" aria-pressed={mode === "practice"} onClick={() => { if (mode !== "practice") restart("practice"); }}>Untimed practice</button>
+            </div>
+            <button type="button" className={styles.control} onClick={() => restart()}>↻ Restart</button>
+          </div>
+          {offline && <p className={styles.service} role="status">Ranked service unavailable. You can practice, but scores can’t be posted.</p>}
+          <div className={styles.metrics} aria-label="Live typing statistics">
+            <span><b>{metrics.wpm}</b> WPM</span>
+            <span><b>{metrics.accuracy}%</b> accuracy</span>
+            <span><b>{mode === "ranked" ? Math.max(0, Math.ceil((duration - elapsed) / 1000)) : Math.floor(elapsed / 1000)}s</b> {mode === "ranked" ? "left" : "elapsed"}</span>
+          </div>
+          {finished ? <section className={styles.result} aria-labelledby="typing-result">
+            <h2 id="typing-result" ref={resultHeading} tabIndex={-1}>Ranked test complete</h2>
+            <p>{metrics.wpm} WPM · {metrics.accuracy}% accuracy · {RANKED_SECONDS} seconds</p>
+            {posted ? <p role="status">Score posted to Weekly and All time.</p> : metrics.wpm > 0 ? <form onSubmit={postScore}>
+              <label>Nickname <input maxLength={16} value={nickname} placeholder="Anonymous" onChange={event => setNickname(event.target.value)} /></label>
+              <button className={styles.primary} type="submit" disabled={posting}>{posting ? "Posting…" : "Post score"}</button>
+              <p>Your score stays private unless you post it. Restart or close to keep it private.</p>
+              {postError && <p role="alert">{postError}</p>}
+            </form> : <p>Type some of the passage correctly to post a score.</p>}
+          </section> : words.length ? <div className={styles.passageArea}>
+            <div className={styles.passage} ref={passage} aria-hidden="true">
+              {words.map((word, i) => {
+                const entered = typed[i] ?? "";
+                return <span key={i} className={styles.word}>
+                  {Array.from({ length: Math.max(word.length, entered.length) + 1 }, (_, j) => {
+                    const active = i === typed.length - 1 && j === entered.length;
+                    const status = entered[j] ? (entered[j] === word[j] ? "correct" : "incorrect") : i < typed.length - 1 && word[j] ? "missed" : undefined;
+                    return <span key={j} data-letter={status} className={styles.letter} ref={active ? cursor : undefined} data-caret={active || undefined}>{word[j] || entered[j] || ""}</span>;
+                  })}
+                </span>;
+              })}
+            </div>
+            <input ref={input} className={styles.capture} data-typing-input aria-label="Type the passage" aria-describedby="typing-current typing-hint"
+              value={text} onChange={event => updateText(event.target.value, performance.now())} onPaste={event => event.preventDefault()} onDrop={event => event.preventDefault()}
+              onSelect={event => { const field = event.currentTarget; if (field.selectionEnd !== field.value.length || field.selectionStart !== field.value.length) field.setSelectionRange(field.value.length, field.value.length); }}
+              onKeyDown={event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) event.preventDefault(); }}
+              autoComplete="off" autoCapitalize="none" spellCheck={false} />
+            <span id="typing-current" className="sr-only">Current word: {words[typed.length - 1]}. Next: {words.slice(typed.length, typed.length + 4).join(" ")}</span>
+          </div> : <p className={styles.service} role="status">Getting a ranked passage…</p>}
           <div className={styles.sound}>
+            <p id="typing-hint">{finished ? "Restart for another run." : "Type the passage or tap the keys below."}</p>
             <button type="button" className={styles.control} aria-label="Key sounds" aria-pressed={sound} onClick={toggleSound}>
               {sound ? <FiVolume2 aria-hidden="true" /> : <FiVolumeX aria-hidden="true" />}
               Key sounds <span className={styles.muted}>{sound ? "on" : "off"}</span>
             </button>
           </div>
-          <div className={styles.boardScroll} data-keyboard role="region" tabIndex={0} aria-label="60% ANSI keyboard demo. Scroll sideways if needed.">
+          <div className={styles.boardScroll} data-keyboard role="region" tabIndex={0} aria-label="61-key on-screen keyboard">
             <div className={styles.board}>
               {ANSI_60_ROWS.map((row, i) => (
                 <div key={i} className={styles.row} style={{ gridTemplateColumns: row.map(key => `minmax(0, ${key.u}fr)`).join(" ") }}>
                   {row.map(key => (
                     <button type="button" key={key.code} tabIndex={-1} aria-label={key.label || "Space"}
                       className={styles.cap} data-code={key.code} data-modifier={key.isModifier || undefined}
-                      data-down={physical.has(key.code) || pointerKeys.has(key.code) || undefined}
+                      data-down={physical.has(key.code) || pointerKeys.has(key.code) || (shift && key.code.startsWith("Shift")) || undefined}
                       onPointerDown={event => {
                         if (event.button !== 0) return;
+                        invokedByPointer.current = true;
+                        if (event.pointerType === "mouse") event.preventDefault();
                         event.currentTarget.setPointerCapture(event.pointerId);
                         setTouch(previous => new Map(previous).set(event.pointerId, key.code));
                         clickKey(key.code);
@@ -216,7 +393,11 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
                       onPointerUp={event => releasePointer(event.pointerId)}
                       onPointerCancel={event => releasePointer(event.pointerId)}
                       onLostPointerCapture={event => releasePointer(event.pointerId)}
-                      onClick={event => { if (event.detail === 0) clickKey(key.code); }}>
+                      onClick={event => {
+                        if (event.detail === 0 || !invokedByPointer.current) clickKey(key.code);
+                        invokedByPointer.current = false;
+                        typeKey(key.code, performance.now());
+                      }}>
                       <span className={styles.face} aria-hidden="true">
                         {key.subLabel && <small>{key.subLabel}</small>}
                         {key.code === "Space" ? "Space" : key.label.length > 1 ? key.label[0] + key.label.slice(1).toLowerCase() : key.label}
@@ -227,6 +408,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
               ))}
             </div>
           </div>
+          </>}
         </div>
       </div>
     </dialog>

@@ -9,8 +9,8 @@ import { AvatarPortrait, STUDIO_AVATARS, readAvatar, saveAvatar, type AvatarId }
 import { SPAWN, walkable, type StudioWorld, type Station } from "./studio-world";
 import styles from "./CommunityRoom.module.css";
 
-const Scene = dynamic(() => import("./StudioScene"), { ssr: false });
-const Leaderboard = dynamic(() => import("@/components/utilities/TypingModal"), { ssr: false });
+const Scene = dynamic(() => import("./StudioScene"), { ssr: false, loading: () => <p className={styles.fallback}>Loading 3D studio…</p> });
+const TypingModal = dynamic(() => import("@/components/utilities/TypingModal"), { ssr: false });
 const endpoint = "/api/community/room";
 const controls = { KeyW:"up", ArrowUp:"up", KeyS:"down", ArrowDown:"down", KeyA:"left", ArrowLeft:"left", KeyD:"right", ArrowRight:"right" } as const;
 type Direction = typeof controls[keyof typeof controls];
@@ -25,7 +25,7 @@ export default function CommunityStudio() {
   const [action,setAction] = useState<Exclude<Station,"commons"> | null>(null);
   const [notice,setNotice] = useState("");
   const [roster,setRoster] = useState<StudioWorld["players"]>([]);
-  const world = useRef<StudioWorld>({ id:"", joined:false, local:{...SPAWN,facing:"down",isWalking:false,isWaving:false,outfitId:"explorer",nickname:""},players:[],destination:null });
+  const world = useRef<StudioWorld>({ id:"", joined:false, local:{...SPAWN,facing:"down",isWalking:false,isWaving:false,outfitId:"explorer",nickname:""},players:[],path:[],coffee:false });
   const directions = useRef(new Map<string,Direction>());
   const waveUntil = useRef(0);
   const stage = useRef<HTMLDivElement>(null);
@@ -68,7 +68,11 @@ export default function CommunityStudio() {
           }
         }
       } catch {
-        if (!controller.signal.aborted) setOffline(true);
+        if (!controller.signal.aborted) {
+          state.players = [];
+          setRoster([]);
+          setOffline(true);
+        }
       } finally {
         if (!controller.signal.aborted) timer=setTimeout(sync,state.joined ? 650 : 1800);
       }
@@ -86,14 +90,19 @@ export default function CommunityStudio() {
   },[]);
   const openStation = useCallback((id: Station) => {
     if (id === "commons") { wave(); return; }
+    if (id === "coffee") {
+      world.current.coffee = true;
+      setNotice("Coffee picked up. Your avatar is holding a cup.");
+      return;
+    }
     lastTarget.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     directions.current.clear();
-    world.current.destination=null;
+    world.current.path=[];
     setAction(id);
   },[wave]);
   const sceneFailed = useCallback(() => setFailed(true),[]);
   useEffect(() => {
-    if (action !== "foodcast" && action !== "supremo") return;
+    if (!action || action === "arcade") return;
     const dialog=preview.current;
     dialog?.showModal();
     return () => { dialog?.close(); lastTarget.current?.focus({preventScroll:true}); };
@@ -103,26 +112,28 @@ export default function CommunityStudio() {
     if (!joined) return;
     let frame=0, last=performance.now();
     const release=(e: KeyboardEvent)=>directions.current.delete(e.code);
-    const reset=()=>{directions.current.clear();world.current.destination=null;};
+    const reset=()=>{directions.current.clear();world.current.path=[];};
     const tick=(now:number)=>{
       const dt=Math.min(.045,(now-last)/1000);last=now;
       const state=world.current,p=state.local;
       const held=new Set(directions.current.values());
       let x=Number(held.has("right"))-Number(held.has("left"));
       let y=Number(held.has("down"))-Number(held.has("up"));
-      if (x||y) state.destination=null;
-      if (!x&&!y&&state.destination) {
-        x=state.destination.x-p.x;y=state.destination.y-p.y;
-        if (Math.hypot(x,y)<5) {state.destination=null;x=0;y=0;}
+      if (x||y) state.path=[];
+      const next = state.path[0];
+      if (!x && !y && next) {
+        x=next.x-p.x; y=next.y-p.y;
+        if (Math.hypot(x,y)<2) { state.path.shift(); x=0; y=0; }
       }
       const magnitude=Math.hypot(x,y);
       p.isWalking=false;
       if (magnitude && !document.hidden && !document.querySelector("dialog[open]")) {
-        const nx=p.x+x/magnitude*dt*175,ny=p.y+y/magnitude*dt*175;
+        const step = next && state.path.length ? Math.min(magnitude,dt*175) : dt*175;
+        const nx=p.x+x/magnitude*step,ny=p.y+y/magnitude*step;
         if(walkable(nx,p.y)&&nx!==p.x) {p.x=nx;p.isWalking=true;}
         if(walkable(p.x,ny)&&ny!==p.y) {p.y=ny;p.isWalking=true;}
         p.facing=Math.abs(x)>Math.abs(y)?(x>0?"right":"left"):(y>0?"down":"up");
-        if(!p.isWalking)state.destination=null;
+        if(!p.isWalking)state.path=[];
       }
       p.isWaving=now<waveUntil.current;
       frame=requestAnimationFrame(tick);
@@ -157,7 +168,8 @@ export default function CommunityStudio() {
           <p id="studio-controls">{joined ? "Focus the studio to move with WASD or arrow keys. Tap the floor to walk. Press E to wave." : "Pick a character and join to walk around. You can open any station before joining."}</p>
           {joined && !failed && <div className={styles.pad} aria-label="Movement controls">
             {([["up","↑"],["left","←"],["down","↓"],["right","→"]] as const).map(([dir,label])=><button key={dir} type="button" aria-label={`Move ${dir}`}
-              onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);directions.current.set(`pointer-${e.pointerId}`,dir);}}
+              onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);directions.current.set(`pointer-${e.pointerId}`,dir);}}
+              onPointerUp={e=>directions.current.delete(`pointer-${e.pointerId}`)} onPointerCancel={e=>directions.current.delete(`pointer-${e.pointerId}`)}
               onLostPointerCapture={e=>directions.current.delete(`pointer-${e.pointerId}`)}
               onKeyDown={e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();directions.current.set(`button-${dir}`,dir);}}}
               onKeyUp={()=>directions.current.delete(`button-${dir}`)} onBlur={()=>directions.current.delete(`button-${dir}`)}>{label}</button>)}
@@ -165,10 +177,12 @@ export default function CommunityStudio() {
         </div>
         <ul className={styles.rooms} aria-label="Studio rooms and actions">
           <li><strong>Commons</strong><button type="button" onClick={wave}>Wave</button></li>
+          <li><strong>Coffee Shop</strong><button type="button" onClick={()=>openStation("coffee")}>Grab a coffee</button></li>
           <li><strong>Project Lab</strong><button type="button" onClick={()=>openStation("foodcast")}>FOODCAST</button><button type="button" onClick={()=>openStation("supremo")}>Supremo Barber</button></li>
-          <li><strong>Arcade</strong><button ref={arcade} type="button" onClick={()=>openStation("arcade")}>Leaderboard</button></li>
+          <li><strong>Team Workspace</strong><button type="button" onClick={()=>openStation("workspace")}>Open whiteboard</button></li>
+          <li><strong>Arcade</strong><button ref={arcade} type="button" onClick={()=>openStation("arcade")}>Typing Test</button></li>
         </ul>
-        <p className="sr-only" role="status">{notice}</p>
+        <p className={styles.notice} role="status">{notice}</p>
         {roster.length>0 && <ul className={styles.roster} aria-label="Visitors in the room">{roster.map(player=><li key={player.id}><AvatarPortrait id={player.outfitId}/>{player.nickname}{player.isWaving ? " · waving" : ""}</li>)}</ul>}
       </div>
       <aside className={styles.picker} aria-labelledby="character-title">
@@ -194,6 +208,16 @@ export default function CommunityStudio() {
       <header><h2 id="project-station-title">{project.title}</h2><button type="button" onClick={()=>setAction(null)}>Close</button></header>
       <p>{project.summary}</p><Image src={project.views[0].src} alt={project.views[0].alt} width={800} height={420}/><Link href={`/work/${slug}`}>Read case study →</Link>
     </dialog>}
-    {action==="arcade" && <Leaderboard isOpen onClose={()=>setAction(null)} triggerRef={arcade}/>}
+    {action==="workspace" && <dialog ref={preview} className={styles.preview} aria-labelledby="workspace-title" onCancel={e=>{e.preventDefault();setAction(null);}}>
+      <header><h2 id="workspace-title">Team Workspace · Whiteboard</h2><button type="button" onClick={()=>setAction(null)}>Close</button></header>
+      <p>How FOODCAST turns market observations into price forecasts:</p>
+      <ol className={styles.walkthrough}>
+        <li><strong>Collect.</strong> Organize historical agricultural and fishery prices by commodity and market.</li>
+        <li><strong>Forecast.</strong> Use historical patterns to estimate prices across daily, weekly, and monthly horizons.</li>
+        <li><strong>Present.</strong> Show forecasts and market context together so visitors can interpret the numbers.</li>
+      </ol>
+      <Link href="/work/foodcast">Read the FOODCAST case study →</Link>
+    </dialog>}
+    {action==="arcade" && <TypingModal isOpen onClose={()=>setAction(null)} triggerRef={arcade}/>}
   </section>;
 }

@@ -1,163 +1,77 @@
-import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
 import { getIsoWeekKey } from "@/lib/word-bank";
-import { redisCommand, redisPipeline } from "@/lib/redis";
+import { redisCommand } from "@/lib/redis";
+import { ALL_TIME_BOARD, CHALLENGE_PREFIX, CHALLENGE_TTL, MAX_WORD_LENGTH, RANKED_SECONDS, RANKED_WORDS, WEEK_BOARD_PREFIX, scoreTyping } from "@/lib/typing-score";
 
 export const dynamic = "force-dynamic";
 
-const CHALLENGE_PREFIX = "portfolio:typing:chal:";
-const SUBMISSION_PREFIX = "portfolio:typing:sub:";
-const LB_ALLTIME = "portfolio:typing:lb:alltime";
-const LB_WEEK_PREFIX = "portfolio:typing:lb:week:";
+function reply(body: object, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
 
-export async function POST(request: NextRequest) {
-  let body: {
-    challengeId?: string;
-    nickname?: string;
-    typedWords?: string[];
-    durationMs?: number;
-    optInLeaderboard?: boolean;
-  } = {};
+// Read and compare again inside Redis so concurrent submissions cannot both publish.
+const saveScore = `
+if redis.call('GET', KEYS[2]) then return 0 end
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return -1 end
+if ARGV[4] == 'true' then
+  redis.call('ZADD', KEYS[3], ARGV[2], ARGV[3])
+  redis.call('ZREMRANGEBYRANK', KEYS[3], 0, -51)
+  redis.call('ZADD', KEYS[4], ARGV[2], ARGV[3])
+  redis.call('ZREMRANGEBYRANK', KEYS[4], 0, -51)
+  redis.call('EXPIRE', KEYS[4], 2592000)
+end
+redis.call('SET', KEYS[2], '1', 'EX', 86400)
+redis.call('DEL', KEYS[1])
+return 1`;
 
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+export async function POST(request: Request) {
+  let body: unknown;
+  try { body = await request.json(); } catch { return reply({ error: "Invalid JSON payload." }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ error: "Invalid submission." }, 400);
+  const { challengeId, typedWords, durationMs, nickname, optInLeaderboard } = body as Record<string, unknown>;
+  if (typeof challengeId !== "string" || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(challengeId)) {
+    return reply({ error: "Invalid challenge ID." }, 400);
+  }
+  if (!Array.isArray(typedWords) || !typedWords.length || typedWords.length > RANKED_WORDS ||
+    typedWords.some((word, index) => typeof word !== "string" || word.length > MAX_WORD_LENGTH ||
+      /[^\x21-\x7e]/.test(word) || (!word && index < typedWords.length - 1)) || !typedWords[0]) {
+    return reply({ error: "Invalid typed words." }, 400);
+  }
+  if (durationMs !== RANKED_SECONDS * 1000 || (nickname !== undefined && (typeof nickname !== "string" || nickname.length > 64)) ||
+    (optInLeaderboard !== undefined && typeof optInLeaderboard !== "boolean")) {
+    return reply({ error: "Invalid ranked test settings." }, 400);
   }
 
-  const { challengeId, nickname, typedWords, durationMs, optInLeaderboard } = body;
+  const challengeKey = `${CHALLENGE_PREFIX}${challengeId}`;
+  const submissionKey = `portfolio:typing:sub:${challengeId}`;
+  const stored = await redisCommand<[string | null, string | null]>(["MGET", challengeKey, submissionKey]);
+  if (!stored) return reply({ error: "Ranked scores are temporarily unavailable." }, 503);
+  const [raw, submitted] = stored;
+  if (submitted) return reply({ error: "This attempt was already submitted." }, 409);
+  if (!raw) return reply({ error: "Challenge expired. Start a new test." }, 400);
 
-  if (!challengeId || typeof challengeId !== "string" || challengeId.length > 128) {
-    return NextResponse.json({ error: "Missing or invalid challengeId" }, { status: 400 });
+  let challenge: { words: string[]; createdAt: number };
+  try { challenge = JSON.parse(raw); } catch { return reply({ error: "Invalid stored challenge." }, 500); }
+  if (!challenge || !Array.isArray(challenge.words) || !challenge.words.every(word => typeof word === "string") || !Number.isFinite(challenge.createdAt)) {
+    return reply({ error: "Invalid stored challenge." }, 500);
+  }
+  const now = Date.now();
+  const age = now - challenge.createdAt;
+  if (age < durationMs || age >= CHALLENGE_TTL * 1000 || typedWords.length > challenge.words.length) {
+    return reply({ error: "Attempt does not match the issued challenge." }, 400);
   }
 
-  if (!Array.isArray(typedWords)) {
-    return NextResponse.json({ error: "typedWords must be an array" }, { status: 400 });
-  }
-
-  if (typeof durationMs !== "number" || isNaN(durationMs)) {
-    return NextResponse.json({ error: "Invalid durationMs" }, { status: 400 });
-  }
-
-  // 1. Fetch challenge from Redis
-  const challengeRaw = await redisCommand<string>(["GET", `${CHALLENGE_PREFIX}${challengeId}`]);
-  if (!challengeRaw) {
-    return NextResponse.json(
-      { error: "Challenge expired or not found. Please start a new test." },
-      { status: 400 }
-    );
-  }
-
-  let challengeData: { words: string[]; createdAt: number };
-  try {
-    challengeData = JSON.parse(challengeRaw);
-  } catch {
-    return NextResponse.json({ error: "Corrupted challenge data" }, { status: 500 });
-  }
-
-  // 2. Reject repeat submissions (idempotent submission lock)
-  const subLock = await redisCommand<string>([
-    "SET",
-    `${SUBMISSION_PREFIX}${challengeId}`,
-    "1",
-    "NX",
-    "EX",
-    86400,
+  const { wpm, accuracy, correctWords, correct } = scoreTyping(challenge.words, typedWords, durationMs);
+  if (!correct || !wpm) return reply({ error: "Type some of the prompt correctly before posting a score." }, 400);
+  const cleanNickname = (typeof nickname === "string" ? nickname : "").replace(/[^a-zA-Z0-9_\- ]/g, "").trim().slice(0, 16) || "Anonymous";
+  const published = optInLeaderboard === true;
+  const entry = { id: challengeId, nickname: cleanNickname, wpm, accuracy, durationMs, timestamp: now };
+  const saved = await redisCommand<number>([
+    "EVAL", saveScore, 4, challengeKey, submissionKey, ALL_TIME_BOARD, `${WEEK_BOARD_PREFIX}${getIsoWeekKey(new Date(now))}`,
+    raw, wpm * 1000 + accuracy, JSON.stringify(entry), String(published),
   ]);
-
-  if (!subLock) {
-    return NextResponse.json(
-      { error: "Challenge already submitted. Each test attempt can only be submitted once." },
-      { status: 409 }
-    );
-  }
-
-  // Delete challenge immediately to prevent reuse
-  await redisCommand(["DEL", `${CHALLENGE_PREFIX}${challengeId}`]);
-
-  // 3. Validate test duration (30-second mode: 25s - 38s allowable to account for clock/render latency)
-  const durationSec = durationMs / 1000;
-  if (durationSec < 24 || durationSec > 40) {
-    return NextResponse.json(
-      { error: "Attempt duration does not match 30-second ranked test criteria." },
-      { status: 400 }
-    );
-  }
-
-  // 4. Recalculate ranked results on the server from the issued challenge
-  const challengeWords = challengeData.words;
-  let totalTypedChars = 0;
-  let correctChars = 0;
-  let correctWords = 0;
-
-  for (let i = 0; i < typedWords.length; i++) {
-    if (i >= challengeWords.length) break;
-    const targetWord = challengeWords[i];
-    const typedWord = String(typedWords[i] || "");
-
-    // Account for word characters plus the separating space
-    totalTypedChars += typedWord.length + 1;
-
-    if (typedWord === targetWord) {
-      correctWords++;
-      correctChars += targetWord.length + 1;
-    } else {
-      let charMatch = 0;
-      for (let c = 0; c < Math.min(typedWord.length, targetWord.length); c++) {
-        if (typedWord[c] === targetWord[c]) {
-          charMatch++;
-        }
-      }
-      correctChars += charMatch;
-    }
-  }
-
-  const minutes = durationSec / 60;
-  const netWpm = Math.max(0, Math.round((correctChars / 5) / minutes));
-  const accuracy = Math.min(
-    100,
-    Math.max(0, Math.round((correctChars / Math.max(1, totalTypedChars)) * 100))
-  );
-
-  const cleanNickname = (nickname || "")
-    .replace(/[^a-zA-Z0-9_\-\s]/g, "")
-    .trim()
-    .slice(0, 16) || "Anonymous";
-
-  // 5. Store in leaderboards if visitor opted in
-  if (optInLeaderboard) {
-    const entry = {
-      id: randomUUID(),
-      nickname: cleanNickname,
-      wpm: netWpm,
-      accuracy,
-      durationMs: Math.round(durationMs),
-      timestamp: Date.now(),
-    };
-
-    const entryJson = JSON.stringify(entry);
-    const score = netWpm * 1000 + accuracy;
-    const weekKey = `${LB_WEEK_PREFIX}${getIsoWeekKey()}`;
-
-    // Add to all-time and weekly sorted sets
-    await redisPipeline([
-      ["ZADD", LB_ALLTIME, score, entryJson],
-      ["ZREMRANGEBYRANK", LB_ALLTIME, 0, -51], // Keep top 50
-      ["ZADD", weekKey, score, entryJson],
-      ["ZREMRANGEBYRANK", weekKey, 0, -51], // Keep top 50
-      ["EXPIRE", weekKey, 86400 * 30], // 30 day TTL for weekly board
-    ]);
-  }
-
-  return NextResponse.json({
-    success: true,
-    verifiedResult: {
-      wpm: netWpm,
-      accuracy,
-      durationMs: Math.round(durationMs),
-      nickname: cleanNickname,
-      wordsTyped: typedWords.length,
-      correctWords,
-    },
-  });
+  if (saved === 0) return reply({ error: "This attempt was already submitted." }, 409);
+  if (saved === -1) return reply({ error: "Challenge expired. Start a new test." }, 400);
+  if (saved !== 1) return reply({ error: "Could not save this score. Try again." }, 503);
+  return reply({ success: true, published, verifiedResult: { wpm, accuracy, durationMs, nickname: cleanNickname, wordsTyped: typedWords.filter(Boolean).length, correctWords } });
 }
