@@ -1,20 +1,34 @@
 import type { Mesh } from 'three';
-import { FURNITURE as F, type Station } from './studio-world';
+import { CAMPUS, DOORWAYS, FURNITURE as F, PARTITIONS, SEATS, toX, toZ, type Station, type Zone } from './studio-world';
 
 type Shape = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, radius?: number) => Mesh;
 
-export function buildStudio(b: Shape, orb: Shape, sign: (text: string, x: number, y: number, z: number, width: number, station?: Station) => void, pick: (mesh: Mesh, station: Station) => Mesh) {
+export function buildStudio(b: Shape, orb: Shape, sign: (text: string, x: number, y: number, z: number, width: number, station?: Station, floor?: boolean, angle?: number) => void, pick: (mesh: Mesh, station: Station) => Mesh, wall: (mesh: Mesh) => void) {
   const chalk = 0xd7d7d7, mid = 0xaaa8a8, gray = 0x7b7b7b, coal = 0x414141;
-  b(0,-.39,0,22.5,.76,14.1,gray,.32);
-  b(0,-.06,0,22.3,.14,13.94,chalk,.07);
-  b(0,1.42,-6.69,22.25,2.86,.43,0xc3c3c3,.2);
-  b(-10.91,1.16,-4.18,.42,2.34,5.45,0xc3c3c3,.2);
-  for (const x of [-3.65, 3.65]) b(x,1.15,-6.14,.32,2.36,1.25,mid,.14);
-  for (const [x,z,w,d,c] of [[-7.35,-3.78,6.7,4.9,0xb5b5b5],[0,-3.78,6.8,4.9,0xc3c3c3],[7.35,-3.78,6.7,4.9,0xadadad],[-7.25,4.49,6.9,4.2,0xa8a8a8],[7.35,4.49,6.7,4.2,0x9b9b9b]]) b(x,.029,z,w,.035,d,c,.017);
-  b(0,.024,.5,21.6,.022,2.6,0xbebebe,.011);
-  b(0,.024,4.17,3.15,.022,4.76,0xbebebe,.011);
-  for (let x=-10; x<=10; x++) b(x,.04,.5,.55,.016,.047,0x969696,.007);
-  for (let z=2; z<=6; z++) b(0,.04,z,.047,.016,.52,0x969696,.007);
+  for (const [id, { bounds: [left, right, back, front] }] of Object.entries(CAMPUS)) {
+    const x=(left+right)/2, z=(back+front)/2, w=right-left, d=front-back;
+    const atrium=id==='atrium';
+    b(x,-.39,z,w,.8,d,atrium?0x9d9d9d:0x888888,.20);
+    b(x,-.055,z,w,.13,d,atrium?0xdfdfdf:0xc5c5c5,.05);
+  }
+  for (const [x,z,w,d,h] of PARTITIONS) wall(b(x,h/2+.02,z,w,h,d,0xbcbcbc,.16));
+  for (const [id, door] of Object.entries(DOORWAYS)) {
+    const x=toX(door.x), z=toZ(door.y), side=id==='lab'||id==='workspace';
+    for (const dx of [-1.63,1.63]) wall(b(x+(side?0:dx),1.2,z+(side?dx:0),.15,2.4,.15,coal,.035));
+    wall(b(x,2.44,z,side?.19:3.48,.27,side?3.48:.19,coal,.04));
+    sign(CAMPUS[id as Zone].name.toUpperCase(),x+(side?.11:0),2.45,z+(side?0:.111),3.22,undefined,false,side?Math.PI/2:0);
+  }
+  for (const x of [-13,13]) b(x,1.17,-4.82,9.45,2.34,.4,0xcacaca,.18);
+  b(0,1.43,-17.78,18,2.86,.44,0xbebebe,.18);
+  b(-8.81,.65,-11.45,.38,1.3,12.4,0xbcbcbc,.17);
+  b(-17.83,.58,0,.34,1.16,9.5,0xc4c4c4,.16);
+  b(17.83,.32,0,.34,.64,9.5,0xb8b8b8,.12);
+  b(-17.83,.44,10,.34,.88,7.5,0xc4c4c4,.16);
+  for (let i=-8;i<=8;i++) b(i*2,.026,1,1.94,.022,2.85,i%2?0xd3d3d3:0xdadada,.01);
+  for (let i=-6;i<=6;i++) if(i!==0) b(0,.027,i*1.83,2.7,.023,1.77,i%2?0xd3d3d3:0xdadada,.01);
+  sign('ATRIUM',0,.052,-1.4,4.65,undefined,true);
+  b(-4.1,.046,0,2.4,.045,.1,0x969696,.02);
+  b(4.1,.046,0,2.4,.045,.1,0x969696,.02);
 
   function plant([x,z]: readonly number[]) {
     b(x,.26,z,.62,.52,.62,gray,.14);
@@ -38,30 +52,33 @@ export function buildStudio(b: Shape, orb: Shape, sign: (text: string, x: number
   b(cx,.43,cz,1.05,.7,1.05,gray,.19);
   b(cx+.38,.88,cz,.29,.6,1.05,coal,.13);
   b(cx-.09,.81,cz,.72,.21,.9,mid,.1);
-  sign('COMMONS',-8.15,1.96,3.15,3.75,'commons');
+  sign('COMMONS',-12.45,.052,7.0,4.5,undefined,true);
 
-  function chair([x,z]: readonly number[], direction=1, stool=false) {
+  function chair([x,z]: readonly number[], direction=1, stool=false, station?:Station) {
     b(x,.23,z,.17,.45,.17,coal,.05);
     b(x,.08,z,.53,.12,.53,gray,.055);
-    b(x,.53,z,.65,.17,.65,gray,.08);
-    if (!stool) b(x,.84,z+.25*direction,.65,.6,.13,mid,.06);
+    const seat=b(x,.53,z,.65,.17,.65,gray,.08);
+    if (station) pick(seat,station);
+    if (!stool) { const back=b(x,.84,z+.25*direction,.65,.6,.13,mid,.06); if (station) pick(back,station); }
   }
+  const displays: [Station,Mesh][] = [];
   for (const id of ['foodcast','supremo'] as const) {
     const [x,z,w,d]=F[id];
     pick(b(x,.99,z,w,.22,d,gray,.08),id);
     for (const dx of [-1,1]) b(x+dx,.49,z,.17,1,1.14,coal,.07);
     b(x,1.19,z-.25,.53,.25,.32,coal);
     pick(b(x,1.68,z-.35,1.79,.99,.21,coal,.085),id);
-    b(x,1.68,z-.231,1.54,.73,.044,chalk,.021);
+    const display=pick(b(x,1.68,z-.231,1.54,.73,.044,chalk,.021),id);
     for (let i=0;i<5;i++) {
       const h=(id==='foodcast'?[.16,.24,.22,.39,.47]:[.39,.13,.28,.16,.36])[i];
       b(x-.53+i*.265,1.37+h/2,z-.201,.16,h,.022,gray,.01);
     }
     b(x,1.135,z+.43,1.05,.074,.32,mid,.035);
     chair(id==='foodcast'?F.foodChair:F.supremoChair);
-    sign(id==='foodcast'?'FOODCAST':'SUPREMO BARBER',x,2.36,z+.04,2.85,id);
+    sign(id==='foodcast'?'FOODCAST':'SUPREMO BARBER',x,.051,.6,3.5,undefined,true);
+    displays.push([id,display]);
   }
-  sign('PROJECT LAB',-7.3,3.2,-6.1,4.85);
+  sign('PROJECT LAB',-13,1.75,-4.595,5.5);
 
   const [bx,bz,bw,bd]=F.counter;
   pick(b(bx,.59,bz,bw-.22,1.18,bd-.2,gray,.16),'coffee');
@@ -79,22 +96,41 @@ export function buildStudio(b: Shape, orb: Shape, sign: (text: string, x: number
   b(fx,.38,fz,.17,.73,.17,coal,.06);
   b(fx,.09,fz,.63,.13,.63,gray,.06);
   orb(fx,.79,fz,1.15,.19,1.15,mid);
-  chair(F.stoolA,1,true); chair(F.stoolB,1,true);
-  sign('COFFEE SHOP',-.1,3.2,-6.1,4.65,'coffee');
+  chair(F.stoolA,1,true,"cafe-seat"); chair(F.stoolB,1,true);
+  sign('COFFEE SHOP',0,.051,7,4.65,undefined,true);
 
   const [mx,mz,mw,md]=F.meeting;
   b(mx,.92,mz,mw,.18,md,gray,.08);
   for(const dx of [-1.03,1.03]) b(mx+dx,.45,mz,.14,.9,.88,coal,.06);
   b(mx-.38,1.04,mz,.46,.07,.31,chalk,.03).rotation.y=.26;
   b(mx+.63,1.10,mz-.16,.23,.19,.23,chalk,.08);
-  chair(F.meetingA); chair(F.meetingB); chair(F.meetingC,-1); chair(F.meetingD,-1);
-  pick(b(7.15,1.7,-6.34,3.48,1.61,.23,gray,.09),'workspace');
-  pick(b(7.15,1.7,-6.19,3.27,1.4,.09,0xe8e8e8,.04),'workspace');
-  for(const dx of [-.92,0,.92]) b(7.15+dx,1.86,-6.124,.59,.32,.026,gray,.012);
-  b(7.15,1.86,-6.119,2.4,.035,.024,gray,.01);
-  b(7.14,1.4,-6.125,1.35,.047,.027,mid,.01);
-  b(6.91,1.24,-6.125,.9,.047,.027,mid,.01);
-  sign('TEAM WORKSPACE',7.23,3.2,-6.06,5.25,'workspace');
+  chair(F.meetingA,1,false,"meeting-seat"); chair(F.meetingB); chair(F.meetingC,-1); chair(F.meetingD,-1);
+  pick(b(12,1.57,-4.49,3.5,1.3,.23,gray,.09),'workspace');
+  pick(b(12,1.57,-4.35,3.29,1.11,.08,0xe8e8e8,.035),'workspace');
+  for(const dx of [-.92,0,.92]) b(12+dx,1.7,-4.3,.59,.3,.02,gray,.009);
+  b(12,1.7,-4.28,2.4,.035,.024,gray,.01);
+  b(12,1.33,-4.29,1.35,.047,.027,mid,.01);
+  sign('TEAM WORKSPACE',12,.054,3.15,5.6,undefined,true);
+  for (const [x,z,w,d] of [F.teamDeskA,F.teamDeskB]) {
+    b(x,.94,z,w,.16,d,chalk,.075);
+    for (const dx of [-.95,.95]) b(x+dx,.5,z,.13,.93,1.1,gray,.055);
+    b(x,.61,z+.34,.7,.16,.56,gray,.06);
+    b(x,1.29,z-.19,.97,.55,.12,coal,.06);
+    b(x,1.03,z+.29,.72,.05,.24,mid,.02);
+  }
+
+  const [sx,sz,sw,sd]=F.stage;
+  pick(b(sx,.25,sz,sw,.5,sd,gray,.16),'auditorium');
+  pick(b(0,1.9,-17.47,8.6,2.3,.14,coal,.07),'auditorium');
+  b(0,1.9,-17.38,8.18,1.91,.05,0xe2e2e2,.024);
+  sign('AUDITORIUM',0,1.95,-17.343,6.65,'auditorium');
+  b(-5.2,.97,-15.3,.67,.96,.62,coal,.09);
+  for (const [x,z] of SEATS) {
+    const seat=b(x,.24,z,.68,.43,.62,gray,.1);
+    const back=b(x,.53,z+.26,.68,.62,.16,coal,.075);
+    if(x===2.4 && z===-8.9) { pick(seat,"auditorium-seat"); pick(back,"auditorium-seat"); }
+  }
+  sign('AUDITORIUM',0,.052,-6.8,5.6,undefined,true);
 
   const [ax,az,aw,ad]=F.arcade;
   pick(b(ax,1.11,az,aw,2.23,ad-.24,coal,.15),'arcade');
@@ -106,5 +142,6 @@ export function buildStudio(b: Shape, orb: Shape, sign: (text: string, x: number
   orb(ax-.48,1.3,az+.81,.16,.16,.16,chalk);
   for(let i=0;i<3;i++) b(ax+.13+i*.21,1.14,az+.82,.13,.07,.13,chalk,.03);
   chair(F.arcadeSeat,1,true);
-  sign('ARCADE',ax,2.8,az+.23,3.05,'arcade');
+  sign('ARCADE',13,.053,7.1,4.5,undefined,true);
+  return displays;
 }

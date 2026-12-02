@@ -110,7 +110,7 @@ export default function PixelLandscape({ variant }: {variant: "portfolio" | "com
     const paint = (now: number) => {
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.globalAlpha = variant === "leaderboard" ? 1 : variant === "community" ? .38 : .22;
+      ctx.globalAlpha = variant === "leaderboard" ? 1 : variant === "community" ? .24 : .22;
       ctx.drawImage(scene, 0, 0);
       if (variant !== "leaderboard" && dark) ctx.globalAlpha = 1;
       ctx.fillStyle = dark ? "#fafafa" : "#222";

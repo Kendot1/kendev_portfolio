@@ -18,7 +18,9 @@ export default function VisitorControls({ className = "" }: VisitorControlsProps
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof Element && e.target.closest("input:not([data-typing-input]), textarea, select, [contenteditable], dialog:not([data-typing-dialog])")) return;
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog && (!open || !dialog.matches("[data-typing-dialog]"))) return;
+      if (e.target instanceof Element && e.target.closest("input:not([data-typing-input]), textarea, select, [contenteditable]")) return;
       if (!e.defaultPrevented && !e.repeat && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyJ") {
         e.preventDefault();
         setOpen((prev) => !prev);
@@ -29,7 +31,7 @@ export default function VisitorControls({ className = "" }: VisitorControlsProps
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, []);
+  }, [open]);
 
   return (
     <div

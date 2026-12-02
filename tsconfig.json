@@ -37,7 +37,11 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts",
     ".next-redesign/types/**/*.ts",
-    ".next-redesign/dev/types/**/*.ts"
+    ".next-redesign/dev/types/**/*.ts",
+    ".next/campus-3219/types/**/*.ts",
+    ".next/campus-3219/dev/types/**/*.ts",
+    ".next/campus-build/types/**/*.ts",
+    ".next/campus-build/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

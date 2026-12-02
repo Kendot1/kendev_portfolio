@@ -18,6 +18,10 @@ type Scores = { status: "ready"; entries: LeaderboardEntry[] } | { status: "load
 const periods = [["weekly", "Weekly"], ["alltime", "All time"]] as const;
 const keys = new Map(ANSI_60_ROWS.flat().map(key => [key.code, key]));
 
+function revealCaret(passage: HTMLDivElement | null, caret: HTMLSpanElement | null) {
+  if (passage && caret) passage.scrollTop = Math.max(0, caret.offsetTop - passage.clientHeight / 3);
+}
+
 function playClick(context: AudioContext, large: boolean) {
   const rate = context.sampleRate;
   const buffer = context.createBuffer(1, Math.round(rate * 0.038), rate);
@@ -72,7 +76,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const publish = useRef<AbortController | null>(null);
   const requestFocus = useRef(true);
-  const invokedByPointer = useRef(false);
+  const [keepPrivate, setKeepPrivate] = useState(false);
   const [period, setPeriod] = useState<Period>("weekly");
   const [scores, setScores] = useState<Scores>({ status: "loading" });
   const [sound, setSound] = useState(false);
@@ -137,10 +141,16 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
     }
   }, [words, view, finished]);
 
+  const hasPassage = view === "test" && !finished && words.length > 0;
   useLayoutEffect(() => {
-    const parent = passage.current, caret = cursor.current;
-    if (parent && caret) parent.scrollTop = Math.max(0, caret.offsetTop - parent.clientHeight / 3);
-  }, [text, words, view]);
+    const parent = passage.current;
+    if (!hasPassage || !parent) return;
+    const observer = new ResizeObserver(() => revealCaret(parent, cursor.current));
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [hasPassage]);
+
+  useLayoutEffect(() => { revealCaret(passage.current, cursor.current); }, [text, words, hasPassage]);
 
   useEffect(() => { if (finished && view === "test") resultHeading.current?.focus({ preventScroll: true }); }, [finished, view]);
 
@@ -187,7 +197,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
     setWords(next === "practice" ? getRandomWords(55) : []);
     if (next === "ranked") setOffline(false);
     setText(""); setStarted(null); setElapsed(0); setFinished(false);
-    setPosting(false); setPosted(false); setPostError(""); setShift(false);
+    setPosting(false); setPosted(false); setKeepPrivate(false); setPostError(""); setShift(false);
   }
 
   function updateText(value: string, now: number) {
@@ -251,6 +261,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
       } catch { /* The keyboard remains playable without Web Audio. */ }
     }
     setSound(!sound);
+    if (matchMedia("(pointer: fine)").matches) input.current?.focus({ preventScroll: true });
   }
 
   function clickKey(code: string) {
@@ -258,6 +269,9 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
     if (!sound || !context) return;
     const large = Boolean(keys.get(code)?.isLarge);
     if (context.state === "running") playClick(context, large);
+    else if (context.state === "suspended") void context.resume().then(() => {
+      if (audio.current === context && context.state === "running") playClick(context, large);
+    }).catch(() => {});
   }
 
   function pressPhysical(event: ReactKeyboardEvent<HTMLDialogElement>) {
@@ -341,10 +355,10 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
           {finished ? <section className={styles.result} aria-labelledby="typing-result">
             <h2 id="typing-result" ref={resultHeading} tabIndex={-1}>Ranked test complete</h2>
             <p>{metrics.wpm} WPM · {metrics.accuracy}% accuracy · {RANKED_SECONDS} seconds</p>
-            {posted ? <p role="status">Score posted to Weekly and All time.</p> : metrics.wpm > 0 ? <form onSubmit={postScore}>
+            {posted ? <p role="status">Score posted to Weekly and All time.</p> : keepPrivate ? <p role="status">Score kept private.</p> : metrics.wpm > 0 ? <form onSubmit={postScore}>
               <label>Nickname <input maxLength={16} value={nickname} placeholder="Anonymous" onChange={event => setNickname(event.target.value)} /></label>
               <button className={styles.primary} type="submit" disabled={posting}>{posting ? "Posting…" : "Post score"}</button>
-              <p>Your score stays private unless you post it. Restart or close to keep it private.</p>
+              <button type="button" className={styles.control} disabled={posting} onClick={() => { setKeepPrivate(true); resultHeading.current?.focus(); }}>Keep private</button>
               {postError && <p role="alert">{postError}</p>}
             </form> : <p>Type some of the passage correctly to post a score.</p>}
           </section> : words.length ? <div className={styles.passageArea}>
@@ -360,7 +374,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
                 </span>;
               })}
             </div>
-            <input ref={input} className={styles.capture} data-typing-input aria-label="Type the passage" aria-describedby="typing-current typing-hint"
+            <input ref={input} name="passage" className={styles.capture} data-typing-input aria-label="Type the passage" aria-describedby="typing-current typing-hint"
               value={text} onChange={event => updateText(event.target.value, performance.now())} onPaste={event => event.preventDefault()} onDrop={event => event.preventDefault()}
               onSelect={event => { const field = event.currentTarget; if (field.selectionEnd !== field.value.length || field.selectionStart !== field.value.length) field.setSelectionRange(field.value.length, field.value.length); }}
               onKeyDown={event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) event.preventDefault(); }}
@@ -368,13 +382,13 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
             <span id="typing-current" className="sr-only">Current word: {words[typed.length - 1]}. Next: {words.slice(typed.length, typed.length + 4).join(" ")}</span>
           </div> : <p className={styles.service} role="status">Getting a ranked passage…</p>}
           <div className={styles.sound}>
-            <p id="typing-hint">{finished ? "Restart for another run." : "Type the passage or tap the keys below."}</p>
+            <p id="typing-hint">{finished ? "Restart for another run." : "Type the passage or tap the keys below. The timer starts on your first character."}</p>
             <button type="button" className={styles.control} aria-label="Key sounds" aria-pressed={sound} onClick={toggleSound}>
               {sound ? <FiVolume2 aria-hidden="true" /> : <FiVolumeX aria-hidden="true" />}
               Key sounds <span className={styles.muted}>{sound ? "on" : "off"}</span>
             </button>
           </div>
-          <div className={styles.boardScroll} data-keyboard role="region" tabIndex={0} aria-label="61-key on-screen keyboard">
+          {!finished && <div className={styles.boardScroll} data-keyboard role="group" aria-label="61-key on-screen keyboard">
             <div className={styles.board}>
               {ANSI_60_ROWS.map((row, i) => (
                 <div key={i} className={styles.row} style={{ gridTemplateColumns: row.map(key => `minmax(0, ${key.u}fr)`).join(" ") }}>
@@ -384,18 +398,14 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
                       data-down={physical.has(key.code) || pointerKeys.has(key.code) || (shift && key.code.startsWith("Shift")) || undefined}
                       onPointerDown={event => {
                         if (event.button !== 0) return;
-                        invokedByPointer.current = true;
                         if (event.pointerType === "mouse") event.preventDefault();
-                        event.currentTarget.setPointerCapture(event.pointerId);
                         setTouch(previous => new Map(previous).set(event.pointerId, key.code));
-                        clickKey(key.code);
                       }}
                       onPointerUp={event => releasePointer(event.pointerId)}
                       onPointerCancel={event => releasePointer(event.pointerId)}
-                      onLostPointerCapture={event => releasePointer(event.pointerId)}
-                      onClick={event => {
-                        if (event.detail === 0 || !invokedByPointer.current) clickKey(key.code);
-                        invokedByPointer.current = false;
+                      onPointerLeave={event => releasePointer(event.pointerId)}
+                      onClick={() => {
+                        clickKey(key.code);
                         typeKey(key.code, performance.now());
                       }}>
                       <span className={styles.face} aria-hidden="true">
@@ -407,7 +417,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
                 </div>
               ))}
             </div>
-          </div>
+          </div>}
           </>}
         </div>
       </div>
