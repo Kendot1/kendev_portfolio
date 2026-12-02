@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { Agent, request } from 'node:http';
 import { createServer } from 'node:https';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
@@ -69,9 +70,10 @@ async function serve() {
     }
   });
   await new Promise((resolve, reject) => server.once('error', reject).listen(restPort, '127.0.0.1', resolve));
-  const next = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--hostname', '127.0.0.1', '--port', '3219'], {
+  const production = process.argv.includes('--production');
+  const next = spawn(process.execPath, ['node_modules/next/dist/bin/next', production ? 'start' : 'dev', '--hostname', '127.0.0.1', '--port', '3219'], {
     stdio: 'inherit',
-    env: {...process.env, PORTFOLIO_DIST_DIR: '.next/campus-3219', UPSTASH_REDIS_REST_URL: `https://127.0.0.1:${restPort}`, UPSTASH_REDIS_REST_TOKEN: localToken, NODE_EXTRA_CA_CERTS: cert, NEXT_TELEMETRY_DISABLED: '1'},
+    env: {...process.env, PORTFOLIO_DIST_DIR: production ? (process.env.PORTFOLIO_DIST_DIR || '.next') : '.next/campus-3219', UPSTASH_REDIS_REST_URL: `https://127.0.0.1:${restPort}`, UPSTASH_REDIS_REST_TOKEN: localToken, NODE_EXTRA_CA_CERTS: cert, NEXT_TELEMETRY_DISABLED: '1'},
   });
   next.on('exit', code => {
     server.closeAllConnections();
@@ -114,12 +116,22 @@ function parseReply(buffer, at = 0) {
   }
 }
 
+const transport = new Agent({ keepAlive: true, maxSockets: 100, maxFreeSockets: 100 });
 async function room(body) {
-  const res = await fetch(endpoint, {redirect: 'error', signal: AbortSignal.timeout(6500), ...(body && {
-    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
-  })});
-  assert.equal(res.status, 200);
-  return res.json();
+  return new Promise((resolve, reject) => {
+    const req = request(endpoint, { agent: transport, signal: AbortSignal.timeout(6500), ...(body && {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+    }) }, async res => {
+      try {
+        assert.equal(res.statusCode, 200);
+        const chunks = [];
+        for await (const chunk of res) chunks.push(chunk);
+        resolve(JSON.parse(Buffer.concat(chunks)));
+      } catch (error) { res.resume(); reject(error); }
+    });
+    req.once('error', reject);
+    req.end(body ? JSON.stringify(body) : undefined);
+  });
 }
 
 function point(x, z) { return {x: 32 * x + 380, y: 27 * z + 240}; }
@@ -169,6 +181,7 @@ async function load() {
   const durationMs = 20000;
   const results = [];
   let failures = 0, peak = 0;
+  const errorTypes = new Map();
   try {
     await Promise.all(visitors.map(async (visit,i)=>{
       await sleep(i%650);
@@ -179,8 +192,12 @@ async function load() {
           assert.ok(state.players.length<=24);
           peak=Math.max(peak,state.count);
           results.push(performance.now()-sent);
-        } catch { failures++; }
-        await sleep(Math.max(0,650-(performance.now()-sent)));
+        } catch (error) {
+          failures++;
+          const name = error.name + ": " + (error.cause?.code ?? error.message.slice(0,80));
+          errorTypes.set(name,(errorTypes.get(name) ?? 0)+1);
+        }
+        await sleep(650);
       }
     }));
   } finally {
@@ -188,7 +205,7 @@ async function load() {
   }
   results.sort((a,b)=>a-b);
   const percentile = p=>Math.round(results[Math.max(0,Math.ceil(results.length*p)-1)]);
-  console.log(JSON.stringify({visitors:visitors.length, durationMs, peak, requests:results.length+failures, failures, p50Ms:percentile(.5), p95Ms:percentile(.95), p99Ms:percentile(.99)}));
+  console.log(JSON.stringify({visitors:visitors.length, durationMs, peak, requests:results.length+failures, failures, errorTypes:Object.fromEntries(errorTypes), p50Ms:percentile(.5), p95Ms:percentile(.95), p99Ms:percentile(.99)}));
   assert.equal(peak,500);
   assert.equal(failures,0);
 }

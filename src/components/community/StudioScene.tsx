@@ -76,15 +76,27 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
     const projectorMaterial=new T.MeshBasicMaterial({toneMapped:false});labels.add(projectorMaterial);
     const projector=new T.Mesh(plaque,projectorMaterial);
     projector.position.set(0,1.9,-17.32);projector.scale.set(8.1,1.86,1);projector.visible=false;scene.add(projector);
-    const loader=new T.TextureLoader();
+    const slideNames=["foodcast-forecast","supremo-barber-home"];
+    const slides=new Map<number,T.CanvasTexture>();
     let disposed=false;
-    const slides=["foodcast-forecast","supremo-barber-home"].map(name=>{
-      const tex=loader.load(`/projects/${name}.webp`, image=>{if(disposed) image.dispose();});
-      tex.colorSpace=T.SRGBColorSpace;textures.add(tex);
-      // A square-pixel crop keeps the projected preview readable on the wide screen.
-      tex.repeat.y=.44;tex.offset.y=.35;
+    function loadSlide(index:number) {
+      const canvas=document.createElement("canvas");canvas.width=768;canvas.height=176;
+      const ctx=canvas.getContext("2d");if(!ctx)return;
+      const tex=new T.CanvasTexture(canvas); tex.colorSpace=T.SRGBColorSpace;
+      const image=new Image();
+      ctx.fillStyle="#202020";ctx.fillRect(0,0,768,176);
+      ctx.fillStyle="#eee";ctx.font="bold 34px sans-serif";ctx.fillText(index===0?"FOODCAST":"Supremo Barber",24,68);
+      image.onload=()=>{
+        if(disposed)return;
+        const h=Math.min(image.naturalHeight,image.naturalWidth*176/768);
+        ctx.filter="grayscale(1)";
+        ctx.drawImage(image,0,(image.naturalHeight-h)*.45,image.naturalWidth,h,0,0,768,176);
+        tex.needsUpdate=true;
+      };
+      image.src=`/projects/${slideNames[index]}.webp`;
+      slides.set(index,tex);textures.add(tex);
       return tex;
-    });
+    }
     const figures=new Map<string,ReturnType<typeof buildAvatar>>();
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const theme=()=> {soft.intensity=document.documentElement.dataset.theme==='dark'?1.3:1.75;};
@@ -147,12 +159,15 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
       let followHalf=Math.max(5.8,7.1/aspect);
       if (!state.overview) {
         const selected=state.destination;
-        let door=selected && selected!=="atrium" && selected!==zone ? DOORWAYS[selected] : zone!=="atrium" ? DOORWAYS[zone] : undefined;
+        const hub = selected === "commons" ? "lab" : selected === "arcade" ? "workspace" : selected;
+        const nextRoom = zone === "atrium" ? hub : zone === "lab" && selected === "commons" ? "commons" : zone === "workspace" && selected === "arcade" ? "arcade" : zone;
+        let door = nextRoom && nextRoom !== "atrium" ? DOORWAYS[nextRoom] : undefined;
         if (!door) door=doorList.reduce((nearest,[,point])=>floorDistance(p,point)<floorDistance(p,nearest)?point:nearest,DOORWAYS.coffee);
         follow.set(toX(p.x),.7,toZ(p.y));
         look.set(toX(door.x),.7,toZ(door.y)).sub(follow).clampLength(0,10);
         follow.addScaledVector(look,.35);
-        followHalf=Math.max(followHalf,Math.abs(look.x*.76-look.z*.65)*.7/aspect+1);
+        const dx=toX(door.x)-follow.x, dz=toZ(door.y)-follow.z;
+        followHalf=Math.max(followHalf,(Math.abs(dx*.76-dz*.65)+1.2)/aspect,Math.abs(dx*.4+dz*.48)+2.3);
       }
       const ease=reduced.matches?1:1-Math.exp(-6*dt);
       target.lerp(state.overview?overviewTarget:follow,ease);
@@ -182,7 +197,10 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
         mat.emissive.setHex(active?0x525252:0x000000);
       }
       projector.visible=slide.current!==null;
-      if (slide.current!==null && projectorMaterial.map!==slides[slide.current]) {projectorMaterial.map=slides[slide.current];projectorMaterial.needsUpdate=true;}
+      if (slide.current!==null) {
+        const map=slides.get(slide.current) ?? loadSlide(slide.current);
+        if (map && projectorMaterial.map!==map) {projectorMaterial.map=map;projectorMaterial.needsUpdate=true;}
+      }
       const flash=state.effect && now-state.effect.at<550 ? state.effect.station : null;
       for (const mesh of picks) {
         if (!mesh.userData.originalScale) mesh.userData.originalScale=mesh.scale.y;
