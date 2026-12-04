@@ -2,6 +2,7 @@ interface ExperienceEntry {
   id: string;
   title: string;
   period: string;
+  employer: string;
   type: string;
   location?: string;
   description: string;
@@ -14,7 +15,8 @@ export const experience: ExperienceEntry[] = [
     id: "flyrank-ai",
     title: "AI Intern",
     period: "Nov 2026 – Present",
-    type: "FlyRank AI · Internship",
+    employer: "FlyRank AI",
+    type: "Internship",
     location: "Philippines · Remote",
     description: "Currently interning at FlyRank AI as an AI intern, focusing on General AI Fluency.",
     highlights: [],
@@ -24,7 +26,8 @@ export const experience: ExperienceEntry[] = [
     id: "foodcast",
     title: "Lead Developer",
     period: "March 15 – Present",
-    type: "FOODCAST · Thesis Project",
+    employer: "FOODCAST",
+    type: "Thesis Project",
     description: "Designed and built FOODCAST, a full-stack food-price forecasting platform, from end to end.",
     highlights: [
       "Developed the web interface for exploring food-price forecasts.",

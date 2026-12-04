@@ -77,7 +77,7 @@ export default function Contact() {
           <label className="mt-5 block text-[14px] font-medium" htmlFor="contact-message">Message<span aria-hidden="true">*</span><textarea className={`${fieldStyle} min-h-36 resize-y`} id="contact-message" name="message" placeholder="Your message" rows={5} required minLength={10} maxLength={3000} /></label>
           <ContactSecurity onToken={setToken} resetKey={resetKey} />
           <div className="mt-4 flex justify-end">
-            <button className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-sm border border-ink bg-ink px-5 py-2 text-[14px] font-medium text-paper hover:opacity-85" type="submit" disabled={sending} aria-busy={sending}><FiMail aria-hidden="true" />{sending ? "Sending…" : "Send message"}</button>
+            <button className="pixel-control pixel-primary ml-auto inline-flex min-h-11 items-center gap-2 px-5 py-2 font-medium" type="submit" disabled={sending} aria-busy={sending}><FiMail aria-hidden="true" />{sending ? "Sending…" : "Send message"}</button>
           </div>
           <p className={celebrating ? "sr-only" : "mt-3 text-[14px] text-muted"} role="status">{status}</p>
           {celebrating && <MessageCelebration />}

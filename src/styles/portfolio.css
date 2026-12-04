@@ -1,19 +1,4 @@
 @layer components {
-  .section-nav-link { position: relative; color: var(--muted); transition: background-color 180ms, color 180ms; }
-  .section-nav-link::after {
-    content: "";
-    position: absolute;
-    inset: auto .5rem .25rem;
-    width: 1.5rem;
-    height: 2px;
-    background: currentColor;
-    opacity: 0;
-    transform: scaleX(.4);
-    transform-origin: left;
-    transition: transform 180ms, opacity 180ms;
-  }
-  .section-nav-link[aria-current="location"] { color: var(--accent); background: var(--active-surface); font-weight: 700; }
-  .section-nav-link[aria-current="location"]::after { transform: none; opacity: 1; }
   .wordmark { color: var(--accent); }
   .portfolio-hero { padding-block: clamp(2rem, 7vw, 5rem) clamp(2rem, 5vw, 3.75rem); }
   .hero-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .46fr); align-items: center; gap: clamp(1.5rem, 5vw, 4rem); }
@@ -60,7 +45,7 @@
     .project-card:focus-within { transform: translateY(-3px); }
     @media (hover: hover) and (pointer: fine) { .project-card:hover { transform: translateY(-3px); } }
   }
-  .project-label { color: var(--muted); font-family: var(--font-mono); font-size: .8125rem; }
+  .project-label { color: var(--muted); font-family: var(--font-sans); font-size: .8125rem; }
   .project-copy h3 { margin-top: .3rem; font-size: clamp(1.625rem, 3.7vw, 2.7rem); font-weight: 650; letter-spacing: -.05em; line-height: 1.1; }
   .project-copy p:not(.project-label) { margin-top: .65rem; color: var(--muted); max-width: 60ch; }
   .project-copy .action-row { margin-top: .75rem; }

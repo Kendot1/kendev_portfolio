@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { FiVolume2, FiVolumeX } from "react-icons/fi";
 import { ANSI_60_ROWS } from "@/lib/keyboard-layout";
 import type { LeaderboardEntry } from "@/app/api/typing/leaderboard/route";
-import PixelLandscape from "@/components/layout/PixelLandscape";
+
 import styles from "@/styles/leaderboard.module.css";
 import { MAX_WORD_LENGTH, RANKED_SECONDS, scoreTyping } from "@/lib/typing-score";
 import { getRandomWords } from "@/lib/word-bank";
@@ -19,7 +19,11 @@ const periods = [["weekly", "Weekly"], ["alltime", "All time"]] as const;
 const keys = new Map(ANSI_60_ROWS.flat().map(key => [key.code, key]));
 
 function revealCaret(passage: HTMLDivElement | null, caret: HTMLSpanElement | null) {
-  if (passage && caret) passage.scrollTop = Math.max(0, caret.offsetTop - passage.clientHeight / 3);
+  if (!passage || !caret) return;
+  const top = caret.getBoundingClientRect().top - passage.getBoundingClientRect().top + passage.scrollTop;
+  const bottom = top + caret.getBoundingClientRect().height;
+  if (bottom > passage.scrollTop + passage.clientHeight) passage.scrollTop = bottom - passage.clientHeight;
+  else if (top < passage.scrollTop) passage.scrollTop = top;
 }
 
 function playClick(context: AudioContext, large: boolean) {
@@ -96,8 +100,10 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     dialog.showModal();
+    document.dispatchEvent(new Event("typing-landscape-change"));
     return () => {
       dialog.close();
+      document.dispatchEvent(new Event("typing-landscape-change"));
       document.body.style.overflow = overflow;
       if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true });
       else if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
@@ -301,7 +307,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
   return (
     <dialog ref={dialogRef} data-typing-dialog className={styles.dialog} aria-labelledby={titleId} onKeyDown={pressPhysical}
       onCancel={event => { event.preventDefault(); onClose(); }}>
-      <PixelLandscape variant="leaderboard" />
+
       <div className={styles.content}>
         <header className={styles.top}>
           <span>Kenneth Bitun</span>
@@ -317,7 +323,7 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
 
           <div className={styles.tabs} role="tablist" aria-label="Score period">
             {periods.map(([value, label]) => (
-              <button key={value} type="button" role="tab" id={`${tabsId}-${value}`} aria-controls={panelId}
+              <button key={value} type="button" className="pixel-control pixel-tab" role="tab" id={`${tabsId}-${value}`} aria-controls={panelId}
                 aria-selected={period === value} tabIndex={period === value ? 0 : -1} onClick={() => selectPeriod(value)}
                 onKeyDown={event => {
                   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -357,15 +363,15 @@ function Leaderboard({ onClose, triggerRef }: Omit<LeaderboardModalProps, "isOpe
             <p>{metrics.wpm} WPM · {metrics.accuracy}% accuracy · {RANKED_SECONDS} seconds</p>
             {posted ? <p role="status">Score posted to Weekly and All time.</p> : keepPrivate ? <p role="status">Score kept private.</p> : metrics.wpm > 0 ? <form onSubmit={postScore}>
               <label>Nickname <input maxLength={16} value={nickname} placeholder="Anonymous" onChange={event => setNickname(event.target.value)} /></label>
-              <button className={styles.primary} type="submit" disabled={posting}>{posting ? "Posting…" : "Post score"}</button>
+              <button className={`${styles.primary} pixel-control pixel-primary`} type="submit" disabled={posting}>{posting ? "Posting…" : "Post score"}</button>
               <button type="button" className={styles.control} disabled={posting} onClick={() => { setKeepPrivate(true); resultHeading.current?.focus(); }}>Keep private</button>
               {postError && <p role="alert">{postError}</p>}
             </form> : <p>Type some of the passage correctly to post a score.</p>}
           </section> : words.length ? <div className={styles.passageArea}>
-            <div className={styles.passage} ref={passage} aria-hidden="true">
+            <div className={styles.passage} ref={passage} aria-hidden="true" data-typing-passage>
               {words.map((word, i) => {
                 const entered = typed[i] ?? "";
-                return <span key={i} className={styles.word}>
+                return <span key={i} className={styles.word} data-current-word={i === typed.length - 1 || undefined}>
                   {Array.from({ length: Math.max(word.length, entered.length) + 1 }, (_, j) => {
                     const active = i === typed.length - 1 && j === entered.length;
                     const status = entered[j] ? (entered[j] === word[j] ? "correct" : "incorrect") : i < typed.length - 1 && word[j] ? "missed" : undefined;

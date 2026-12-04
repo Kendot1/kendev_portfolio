@@ -226,7 +226,7 @@ export default function LivePresencePoke() {
         type="button"
         disabled={isPoking}
         onClick={handlePoke}
-        className="group/poke flex min-h-11 w-full items-center justify-between gap-2.5 border-0 bg-transparent px-2 py-1.5 text-left text-[12px] text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 tablet:min-h-12 tablet:justify-between tablet:gap-3 tablet:rounded-none tablet:p-2 tablet:text-[14px]"
+        className="sidebar-utility group/poke flex min-h-11 w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-[13px] tablet:min-h-12 tablet:text-[14px]"
         aria-label={
           pokeCount !== null
             ? `Poke Kenneth. Current count: ${pokeCount}`

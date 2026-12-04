@@ -11,7 +11,7 @@ export default function Hero() {
           <ProfileAnimation />
         </figure>
         <div className="hero-copy relative z-1 max-w-[740px] mobile:w-full mobile:max-w-[480px] mobile:text-center">
-          <h1 id="hero-title" className="text-[44px] leading-[1.1] font-medium tracking-[-0.055em] mobile:text-[38px]">{portfolioOwner.name}</h1>
+          <h1 id="hero-title" className="font-pixel text-[44px] leading-[1.1] font-bold tracking-[-0.025em] mobile:text-[38px]">{portfolioOwner.name}</h1>
           <RotatingRole />
           <div className="mt-1 max-w-[42ch] mobile:mx-auto mobile:max-w-[36ch]">
             <p className="hero-description text-[16px] leading-[1.75] text-pretty text-muted">I connect thoughtful interfaces with the systems and data behind them, building products that make complex tasks easier to understand.</p>

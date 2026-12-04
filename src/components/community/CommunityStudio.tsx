@@ -322,7 +322,7 @@ export default function CommunityStudio() {
         }}>
           <label htmlFor="studio-nickname">Nickname <span>(optional)</span></label>
           <input id="studio-nickname" name="nickname" maxLength={16} value={nickname} onChange={event=>setNickname(event.target.value)} autoComplete="off" />
-          <button className={styles.join} type="submit">{joined ? "Return to studio" : "Join room"}</button>
+          <button className={`${styles.join} pixel-control pixel-primary`} type="submit">{joined ? "Return to studio" : "Join room"}</button>
           {offline && <p>Live connection unavailable. You can still explore locally.</p>}
         </form>
       </aside>

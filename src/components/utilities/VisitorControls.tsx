@@ -42,7 +42,7 @@ export default function VisitorControls({ className = "" }: VisitorControlsProps
         ref={trigger}
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-11 w-full items-center justify-between gap-2.5 border-0 bg-transparent px-2 py-1.5 text-left text-[12px] text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 tablet:min-h-12 tablet:justify-between tablet:gap-3 tablet:rounded-none tablet:p-2 tablet:text-[14px]"
+        className="sidebar-utility flex min-h-11 w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-[13px] tablet:min-h-12 tablet:text-[14px]"
         aria-keyshortcuts="Alt+J"
         aria-haspopup="dialog"
       >

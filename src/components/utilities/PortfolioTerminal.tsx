@@ -49,7 +49,7 @@ export default function PortfolioTerminal() {
   }
 
   return <>
-    <button ref={trigger} className="terminal-trigger flex min-h-11 items-center gap-2.5 border-0 bg-transparent px-2 py-1.5 text-left text-[12px] text-ink hover:underline tablet:min-h-12 tablet:w-full tablet:justify-start tablet:gap-3 tablet:rounded-none tablet:p-2 tablet:text-[14px]" type="button" onClick={() => { dialog.current?.showModal(); input.current?.focus(); }}><FiTerminal aria-hidden="true" className="size-[15px] shrink-0 tablet:size-4" />Terminal</button>
+    <button ref={trigger} className="terminal-trigger sidebar-utility flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left text-[13px] tablet:min-h-12 tablet:text-[14px]" type="button" onClick={() => { dialog.current?.showModal(); input.current?.focus(); }}><FiTerminal aria-hidden="true" className="size-[15px] shrink-0 tablet:size-4" />Terminal</button>
     <dialog ref={dialog} className="terminal-dialog fixed inset-0 m-auto max-h-[80dvh] w-[min(760px,calc(100vw_-_32px))] overflow-hidden rounded-none border border-[#405056] bg-[#0c0c0c] p-0 font-mono text-[#ccc] shadow-[0_28px_90px_#0006] backdrop:bg-[#0006]" aria-labelledby="terminal-title" onClose={() => trigger.current?.focus({ preventScroll: true })} onKeyDown={event => {
       event.stopPropagation();
       if (event.key === "Tab") {

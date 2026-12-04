@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import MusicPlayer from "@/components/utilities/MusicPlayer";
 import PortfolioTerminal from "@/components/utilities/PortfolioTerminal";
 import ThemeToggle from "@/components/utilities/ThemeToggle";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import VisitorControls from "@/components/utilities/VisitorControls";
 import LivePresencePoke from "@/components/utilities/LivePresencePoke";
-import { FiDownload, FiMail, FiArrowUpRight, FiFolder, FiBriefcase, FiLayers, FiBookOpen, FiAward, FiMenu, FiX } from "react-icons/fi";
+import { FiDownload, FiMail, FiFolder, FiBriefcase, FiLayers, FiBookOpen, FiAward, FiMenu, FiX } from "react-icons/fi";
 import { portfolioContacts } from "@/data/portfolio";
 
 const links = [
@@ -19,7 +18,7 @@ const links = [
   { id: "connect", label: "Connect", Icon: FiMail },
 ];
 const contacts = [
-  { label: "Email", href: portfolioContacts.email ? `mailto:${portfolioContacts.email}` : null, Icon: FiMail },
+  { label: portfolioContacts.email, href: `mailto:${portfolioContacts.email}`, Icon: FiMail },
 ];
 
 export default function Navbar({ name }: { name: string }) {
@@ -80,30 +79,29 @@ export default function Navbar({ name }: { name: string }) {
       window.removeEventListener("keydown", keyboardScroll);
     };
   }, []);
-  return <header className="site-header fixed inset-y-0 left-0 z-30 flex w-[var(--rail)] flex-col overflow-y-auto border-r border-line bg-paper px-5 pt-7 pb-5 tablet:sticky tablet:inset-x-0 tablet:top-0 tablet:bottom-auto tablet:h-auto tablet:w-full tablet:overflow-visible tablet:border-r-0 tablet:border-b tablet:px-6 tablet:py-0 mobile:px-5 print:hidden" onKeyDown={event => {
+  return <header className="site-header fixed inset-y-3 left-3 z-30 flex w-[calc(var(--rail)-12px)] flex-col overflow-y-auto rounded-2xl border border-line bg-surface px-4 pt-4 pb-4 shadow-[0_4px_20px_#0000000d] tablet:sticky tablet:inset-x-0 tablet:top-0 tablet:bottom-auto tablet:h-auto tablet:w-full tablet:overflow-visible tablet:rounded-none tablet:border-x-0 tablet:border-t-0 tablet:px-6 tablet:py-0 mobile:px-5 print:hidden" onKeyDown={event => {
     if (event.key === "Escape" && open) { setOpen(false); button.current?.focus(); }
   }}>
     <div className="rail-top flex items-start justify-between gap-1 tablet:min-h-[72px] tablet:items-center tablet:gap-2">
       <Link className="wordmark flex min-h-11 items-center text-[20px] leading-tight font-semibold tracking-[-0.025em]" href="/#home" onClick={() => setOpen(false)}><span>{name}</span></Link>
       <div className="header-actions flex shrink-0 items-center gap-1 text-ink">
+        <ThemeToggle />
         <button ref={button} type="button" className="menu-toggle hidden size-11 shrink-0 place-items-center rounded-md border border-line bg-transparent p-2.5 aria-expanded:bg-surface tablet:grid [&_svg]:size-[22px]" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>{open ? <FiX aria-hidden="true" /> : <FiMenu aria-hidden="true" />}</button>
       </div>
     </div>
-    <nav className="primary-nav mt-6 flex flex-col gap-[3px] border-y border-line py-7 tablet:hidden" aria-label="Primary navigation">{links.map(link => <a className="group/nav flex min-h-11 items-center gap-3 rounded-sm px-2 py-1 text-[13px] text-muted aria-[current=location]:bg-active-surface aria-[current=location]:text-ink aria-[current=location]:underline aria-[current=location]:decoration-1" key={link.id} href={`/#${link.id}`} aria-current={active === link.id ? "location" : undefined} onClick={event => selectSection(event, link.id)}><link.Icon className="nav-icon size-4" aria-hidden="true" />{link.label}<span className="active-mark invisible ml-auto group-aria-[current=location]/nav:visible" aria-hidden="true">↗</span></a>)}</nav>
-    <div id="mobile-menu" className="navigation-panel flex min-h-0 flex-1 flex-col tablet:absolute tablet:inset-x-0 tablet:top-full tablet:hidden tablet:max-h-[calc(100dvh_-_72px)] tablet:overflow-y-auto tablet:overscroll-contain tablet:border-b tablet:border-line tablet:bg-paper tablet:px-6 tablet:pt-4 tablet:pb-6 tablet:shadow-[0_14px_24px_rgb(23_33_38_/_8%)] tablet:data-[menu-open=true]:block max-[380px]:px-5" data-menu-open={open}>
-      <nav id="mobile-navigation" className="mobile-nav hidden tablet:flex tablet:flex-col tablet:gap-[3px] tablet:pb-4" aria-label="Mobile navigation" hidden={!open}>{links.map(link => <a className="flex min-h-12 w-full items-center gap-3 p-2 text-[14px] text-muted aria-[current=location]:text-ink aria-[current=location]:underline" key={link.id} href={`/#${link.id}`} aria-current={active === link.id ? "location" : undefined} onClick={event => selectSection(event, link.id)}><link.Icon className="nav-icon size-4" aria-hidden="true" />{link.label}</a>)}</nav>
+    <nav className="primary-nav mt-3 flex flex-col gap-[3px] border-b border-line pb-3 tablet:hidden" aria-label="Primary navigation">{links.map(link => <a className="section-nav-link flex min-h-11 items-center gap-3 rounded-lg px-3 py-1 text-[13px]" key={link.id} href={`/#${link.id}`} aria-current={active === link.id ? "location" : undefined} onClick={event => selectSection(event, link.id)}><link.Icon className="nav-icon size-4" aria-hidden="true" />{link.label}</a>)}</nav>
+    <div id="mobile-menu" className="navigation-panel flex min-h-0 flex-1 flex-col tablet:absolute tablet:inset-x-0 tablet:top-full tablet:hidden tablet:max-h-[calc(100dvh_-_72px)] tablet:overflow-y-auto tablet:overscroll-contain tablet:rounded-b-2xl tablet:border tablet:border-t-0 tablet:border-line tablet:bg-surface tablet:px-6 tablet:pt-4 tablet:pb-6 tablet:shadow-[0_14px_24px_rgb(23_33_38_/_8%)] tablet:data-[menu-open=true]:block max-[380px]:px-5" data-menu-open={open}>
+      <nav id="mobile-navigation" className="mobile-nav hidden tablet:flex tablet:flex-col tablet:gap-[3px] tablet:pb-4" aria-label="Mobile navigation" hidden={!open}>{links.map(link => <a className="section-nav-link flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px]" key={link.id} href={`/#${link.id}`} aria-current={active === link.id ? "location" : undefined} onClick={event => selectSection(event, link.id)}><link.Icon className="nav-icon size-4" aria-hidden="true" />{link.label}</a>)}</nav>
       <div className="navigation-utilities flex flex-col gap-[3px] pt-4 tablet:border-t tablet:border-line" data-menu-open={open} aria-label="Portfolio utilities">
-        <a className="flex min-h-11 items-center gap-2.5 px-2 py-1.5 text-[12px] tablet:min-h-12 tablet:w-full tablet:justify-start tablet:gap-3 tablet:p-2 tablet:text-left tablet:text-[14px] [&_svg]:size-[15px] tablet:[&_svg]:size-4" href="/resume.pdf" download="Kenneth-Bitun-Resume.pdf" title="Temporary PDF — resume being updated"><FiDownload aria-hidden="true" /><span>Resume</span></a>
+        <a className="sidebar-utility flex min-h-11 items-center gap-3 px-3 py-1.5 text-[13px] tablet:min-h-12 tablet:text-[14px] [&_svg]:size-4" href="/resume.pdf" download="Kenneth-Bitun-Resume.pdf" title="Temporary PDF — resume being updated"><FiDownload aria-hidden="true" /><span>Resume</span></a>
         <PortfolioTerminal />
         <VisitorControls />
       </div>
-      <div id="contact" className="contact-dock mt-auto pt-8 tablet:static tablet:mt-4 tablet:border-t tablet:border-line tablet:pt-4" aria-label="Contact destinations">
-        <div className="mb-3 w-full">
-          <LivePresencePoke />
+      <div className="contact-dock mt-auto pt-4 tablet:static tablet:mt-4 tablet:pt-4" aria-label="Contact and preferences">
+        <LivePresencePoke />
+        <div className="dock-links mt-2 flex flex-col gap-0.5 border-t border-line pt-2">
+          {contacts.map(({ label, href, Icon }) => href ? <a className="sidebar-utility flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left text-[13px] tablet:min-h-12 tablet:text-[14px] [&_svg]:size-4" key={label} href={href} target={href.startsWith("mailto:") ? undefined : "_blank"} rel="noopener noreferrer"><Icon aria-hidden="true" /><span className="min-w-0 leading-snug">{label.split("@")[0]}<wbr /><span className="whitespace-nowrap">@{label.split("@")[1]}</span></span></a> : null)}
         </div>
-        <div className="preference-controls mb-4 flex w-max flex-row flex-nowrap items-center justify-start gap-0 rounded-xl border border-line/50 bg-transparent p-1" role="group" aria-label="Appearance and sound"><ThemeToggle /><MusicPlayer /></div>
-        <p className="dock-label mb-3 text-[12px] text-muted tablet:hidden">Find me online</p>
-        <div className="dock-links flex flex-col gap-[3px]">{contacts.map(({ label, href, Icon }) => href ? <a className="flex min-h-11 items-center gap-2.5 px-2 py-1.5 text-[12px] tablet:min-h-12 tablet:w-full tablet:gap-3 tablet:p-2 tablet:text-[14px] [&_svg]:size-[15px]" key={label} href={href} target={href.startsWith("mailto:") ? undefined : "_blank"} rel="noopener noreferrer"><Icon aria-hidden="true" /><span>{label}</span><FiArrowUpRight className="dock-arrow ml-auto" aria-hidden="true" /></a> : <span className="contact-unavailable flex min-h-11 items-center gap-2.5 px-2 py-1.5 text-[12px] text-muted [&_svg]:size-[15px]" key={label} title={`${label} address not yet supplied`}><Icon aria-hidden="true" /><span>{label}<small className="block text-[12px] leading-[1.3]">Not supplied</small></span></span>)}</div>
       </div>
     </div>
   </header>;

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FiMonitor, FiMoon, FiSun } from "react-icons/fi";
+import { FiCheck, FiMonitor, FiMoon, FiSun } from "react-icons/fi";
 import { applyTheme, isThemePreference, readTheme, THEME_STORAGE_KEY, type ThemePreference } from "@/lib/theme";
+import MusicPlayer from "@/components/utilities/MusicPlayer";
 import { preferenceControl } from "@/lib/styles";
 
 const options = [
@@ -13,6 +14,9 @@ const options = [
 
 export default function ThemeToggle() {
   const [preference, setPreference] = useState<ThemePreference>("system");
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const container = useRef<HTMLDivElement>(null);
   const current = useRef<ThemePreference>("system");
 
   useEffect(() => {
@@ -44,6 +48,18 @@ export default function ThemeToggle() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+
   function select(next: ThemePreference) {
     current.current = next;
     applyTheme(next);
@@ -55,10 +71,22 @@ export default function ThemeToggle() {
     }
   }
 
-  return <div className="flex flex-none flex-row flex-nowrap gap-0" role="group" aria-label="Appearance">
-    {options.map(({ value, label, Icon }) => <button key={value} type="button" className={`${preferenceControl} aria-pressed:border-control-border aria-pressed:bg-active-surface`} data-theme-option={value} aria-label={label} title={label} aria-pressed={preference === value} onClick={() => select(value)}>
-      <Icon aria-hidden="true" />
-    </button>)}
+  const selected = options.find(option => option.value === preference)!;
+  const SelectedIcon = selected.Icon;
+  return <div ref={container} className="relative" onKeyDown={event => {
+    if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus(); }
+  }} onBlur={event => {
+    if (open && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }}>
+    <button ref={trigger} type="button" className={`${preferenceControl} min-h-11 min-w-11`} aria-label={`Appearance: ${preference}`} aria-expanded={open} aria-controls="appearance-options" onClick={() => setOpen(value => !value)}>
+      <SelectedIcon aria-hidden="true" />
+    </button>
+    <div id="appearance-options" role="group" aria-label="Choose appearance" hidden={!open} className="absolute right-0 top-full z-50 mt-1 w-44 rounded-lg border border-line bg-surface p-1 shadow-lg">
+      {options.map(({ value, Icon }) => <button key={value} type="button" className="sidebar-utility flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm" data-theme-option={value} aria-pressed={preference === value} onClick={() => { select(value); setOpen(false); trigger.current?.focus(); }}>
+        <Icon aria-hidden="true" /><span className="capitalize">{value}</span>{preference === value && <FiCheck className="ml-auto" aria-hidden="true" />}
+      </button>)}
+      <div className="mt-1 border-t border-line pt-1"><MusicPlayer /></div>
+    </div>
   </div>;
 }
 

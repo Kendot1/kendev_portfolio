@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import styles from "@/styles/leaderboard.module.css";
+
 
 const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const threshold = (x: number, y: number) => (bayer[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
@@ -11,13 +11,12 @@ const cloud = [[0, 19], [0, 13], [6, 13], [6, 10], [13, 10], [13, 7], [19, 7], [
 const lifetime = 235;
 type Glint = { x: number; y: number; born: number; cross: boolean };
 
-function paintScene(ctx: CanvasRenderingContext2D, w: number, h: number, dark: boolean, opaque: boolean, hills: boolean) {
+function paintScene(ctx: CanvasRenderingContext2D, w: number, h: number, dark: boolean) {
   const gray = (light: number, night: number) => {
     const level = dark ? night : light;
     return `rgb(${level},${level},${level})`;
   }
-  ctx.fillStyle = gray(240, 25);
-  if (opaque) ctx.fillRect(0, 0, w, h);
+
   ctx.fillStyle = gray(216, 38);
   for (let y = 0; y < Math.min(53, h); y++) {
     const reach = Math.min(122, w * 0.38);
@@ -52,21 +51,23 @@ function paintScene(ctx: CanvasRenderingContext2D, w: number, h: number, dark: b
     ctx.restore();
   }
 
-  if (w > 295) {
-    drawCloud(-9.5, Math.round(h * 0.38) + 0.5, false);
-    drawCloud(w + 17.5, Math.round(h * 0.27) + 0.5, true);
-  }
+  const compact = Math.min(1, w / 265);
+  ctx.save();
+  ctx.scale(compact, compact);
+  drawCloud(-14.5, Math.round(h * .38 / compact) + .5, false);
+  drawCloud(w / compact + 20.5, Math.round(h * .27 / compact) + .5, true);
+  ctx.restore();
   ctx.fillStyle = gray(171, 87);
   for (const [x, y, plus] of [[12, 23, 1], [37, 17, 0], [56, 8, 0], [25, 40, 0], [w - 48, 23, 1], [w - 19, 17, 0], [w - 32, 36, 0]]) {
     ctx.fillRect(x, y, 1, 1);
     if (plus) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
   }
 
-  if (!hills) return;
+
   for (let x = 0; x < w; x++) {
     const sample = (x / w) * (ridge.length - 1);
     const i = Math.floor(sample);
-    const crest = ridge[i] + (ridge[i + 1] - ridge[i]) * (sample - i);
+    const crest = ridge[i] + ((ridge[i + 1] ?? ridge[i]) - ridge[i]) * (sample - i);
     const back = Math.round(crest + 1.4 * Math.sin(x * 0.27));
     const front = Math.round(5 + back * 0.44 + 3 * Math.sin(x * 0.092 + 2));
     ctx.fillStyle = gray(202, 48);
@@ -92,31 +93,34 @@ function paintScene(ctx: CanvasRenderingContext2D, w: number, h: number, dark: b
   }
 }
 
-export default function PixelLandscape({ variant }: {variant: "portfolio" | "community" | "leaderboard"}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+export default function PixelLandscape({ perimeter }: { perimeter: boolean }) {
+  const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
+    const host = hostRef.current;
+    if (!host) return;
+    const canvas = document.createElement("canvas");
+    canvas.className = "pixel-landscape";
+    canvas.setAttribute("aria-hidden", "true");
+    const ctx = canvas.getContext("2d");
     const scene = document.createElement("canvas");
     const base = scene.getContext("2d");
-    const host = variant === "leaderboard" ? canvas?.parentElement : window;
-    if (!canvas || !ctx || !base || !host) return;
-    const motion = matchMedia("(prefers-reduced-motion: no-preference) and (forced-colors: none)");
+    if (!ctx || !base) return;
+    const motion = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)");
     const systemTheme = matchMedia("(prefers-color-scheme: dark)");
     let frame = 0;
     let last = -Infinity;
     let dark = false;
+    let typing = false;
     let points: Glint[] = [];
     const paint = (now: number) => {
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.globalAlpha = variant === "leaderboard" ? 1 : variant === "community" ? .24 : .22;
+      ctx.globalAlpha = typing ? .88 : perimeter ? .29 : .4;
       ctx.drawImage(scene, 0, 0);
-      if (variant !== "leaderboard" && dark) ctx.globalAlpha = 1;
       ctx.fillStyle = dark ? "#fafafa" : "#222";
       points = points.filter(p => now - p.born < lifetime);
       for (const p of points) {
-        ctx.globalAlpha = (1 - (now - p.born) / lifetime) * (p.cross ? 0.66 : 0.25);
+        ctx.globalAlpha = (1 - (now - p.born) / lifetime) * (p.cross ? .25 : .12);
         ctx.fillRect(p.x, p.y, 1, 1);
         if (p.cross) { ctx.fillRect(p.x - 1, p.y, 3, 1); ctx.fillRect(p.x, p.y - 1, 1, 3); }
       }
@@ -130,26 +134,41 @@ export default function PixelLandscape({ variant }: {variant: "portfolio" | "com
     };
     const resize = () => {
       dark = (document.documentElement.dataset.theme ?? (systemTheme.matches ? "dark" : "light")) === "dark";
-      scene.width = canvas.width = Math.ceil(canvas.clientWidth / 4);
-      scene.height = canvas.height = Math.ceil(canvas.clientHeight / 4);
-      if (!scene.width || !scene.height) return;
-      const nearFooter = document.querySelector("body > footer")?.getBoundingClientRect().top ?? Infinity;
-      paintScene(base, scene.width, scene.height, dark, variant === "leaderboard", variant !== "portfolio" || nearFooter < innerHeight + 110);
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      if (!width || !height) return;
+      const step = Math.max(3, width / 560, height / 400);
+      scene.width = canvas.width = Math.ceil(width / step);
+      scene.height = canvas.height = Math.ceil(height / step);
+      paintScene(base, scene.width, scene.height, dark);
       reset();
     };
-    const move = (event: Event) => {
-      if (!canvas.width || !motion.matches || !(event instanceof PointerEvent) || event.pointerType !== "mouse" || (variant !== "leaderboard" && document.querySelector("dialog[open]")) || (event.target instanceof Element && event.target.closest("button, a, input, table, [data-keyboard], [data-studio-stage]"))) return;
+    // Only the open dialog can paint in the top layer; move the same canvas there.
+    const place = () => {
+      const dialog = document.querySelector("dialog[data-typing-dialog][open]");
+      typing = Boolean(dialog);
+      const parent = dialog ?? host;
+      if (canvas.parentNode !== parent) parent.prepend(canvas);
+      canvas.dataset.landscape = typing ? "typing" : perimeter ? "community" : "portfolio";
+      resize();
+    };
+    const move = (event: PointerEvent) => {
+      if (!motion.matches || document.hidden || event.pointerType !== "mouse" || !canvas.width || !canvas.clientWidth) return;
+      if (event.target instanceof Element && (event.target.closest("button, a, input, textarea, select, summary, table, [data-keyboard], [data-studio-stage]") || (!typing && event.target.closest("dialog[open]")))) return;
+      if (getSelection()?.type === "Range") return;
+      const bounds = canvas.getBoundingClientRect();
+      const localX = event.clientX - bounds.left, localY = event.clientY - bounds.top;
+      if (!typing && perimeter && localX > bounds.width * .16 && localX < bounds.width * .84) return;
       const now = performance.now();
       if (now - last < 42) return;
       last = now;
-      const x = Math.floor(event.clientX * canvas.width / canvas.clientWidth);
-      const y = Math.floor(event.clientY * canvas.height / canvas.clientHeight);
-      for (let i = 0; i < 16; i++) {
+      const x = Math.floor(localX * canvas.width / bounds.width);
+      const y = Math.floor(localY * canvas.height / bounds.height);
+      for (let i = 0; i < 12; i++) {
         const angle = Math.random() * Math.PI * 2;
         const distance = 2 + Math.random() * 7;
         points.push({ x: x + Math.round(Math.cos(angle) * distance), y: y + Math.round(Math.sin(angle) * distance), born: now, cross: i < 2 });
       }
-      points = points.slice(-56);
+      points = points.slice(-48);
       if (!frame) paint(now);
     };
     const theme = new MutationObserver(resize);
@@ -157,21 +176,24 @@ export default function PixelLandscape({ variant }: {variant: "portfolio" | "com
     const bounds = new ResizeObserver(resize);
     bounds.observe(canvas);
     systemTheme.addEventListener("change", resize);
-    motion.addEventListener("change", resize);
-    host.addEventListener("pointermove", move, { passive: true });
-    const footer = variant === "portfolio" ? document.querySelector("body > footer") : null;
-    const footerObserver = footer ? new IntersectionObserver(resize, {rootMargin:"110px"}) : null;
-    if (footer) footerObserver?.observe(footer);
-    resize();
+    motion.addEventListener("change", reset);
+    document.addEventListener("typing-landscape-change", place);
+    document.addEventListener("visibilitychange", reset);
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("blur", reset);
+    place();
     return () => {
       cancelAnimationFrame(frame);
       theme.disconnect();
       bounds.disconnect();
-      footerObserver?.disconnect();
       systemTheme.removeEventListener("change", resize);
-      motion.removeEventListener("change", resize);
-      host.removeEventListener("pointermove", move);
+      motion.removeEventListener("change", reset);
+      document.removeEventListener("typing-landscape-change", place);
+      document.removeEventListener("visibilitychange", reset);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("blur", reset);
+      canvas.remove();
     };
-  }, [variant]);
-  return <canvas ref={canvasRef} className={`${styles.scenery} ${variant === "leaderboard" ? "" : "z-0 print:hidden"}`} data-interactive-background={variant !== "leaderboard" ? "true" : undefined} data-landscape={variant} aria-hidden="true" />;
+  }, [perimeter]);
+  return <div ref={hostRef} data-interactive-background aria-hidden="true" />;
 }
