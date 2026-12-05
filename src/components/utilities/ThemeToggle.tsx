@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FiCheck, FiMonitor, FiMoon, FiSun } from "react-icons/fi";
 import { applyTheme, isThemePreference, readTheme, THEME_STORAGE_KEY, type ThemePreference } from "@/lib/theme";
-import MusicPlayer from "@/components/utilities/MusicPlayer";
 import { preferenceControl } from "@/lib/styles";
 
 const options = [
@@ -85,7 +84,6 @@ export default function ThemeToggle() {
       {options.map(({ value, Icon }) => <button key={value} type="button" className="sidebar-utility flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm" data-theme-option={value} aria-pressed={preference === value} onClick={() => { select(value); setOpen(false); trigger.current?.focus(); }}>
         <Icon aria-hidden="true" /><span className="capitalize">{value}</span>{preference === value && <FiCheck className="ml-auto" aria-hidden="true" />}
       </button>)}
-      <div className="mt-1 border-t border-line pt-1"><MusicPlayer /></div>
     </div>
   </div>;
 }
