@@ -14,10 +14,23 @@ interface VisitorControlsProps {
 
 export default function VisitorControls({ className = "" }: VisitorControlsProps) {
   const [open, setOpen] = useState(false);
+  const [phoneLayout, setPhoneLayout] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    const phone = window.matchMedia("(max-width: 700px)");
+    const syncPhoneLayout = () => {
+      setPhoneLayout(phone.matches);
+      if (phone.matches) setOpen(false);
+    };
+    syncPhoneLayout();
+    phone.addEventListener("change", syncPhoneLayout);
+    return () => phone.removeEventListener("change", syncPhoneLayout);
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (window.matchMedia("(max-width: 700px)").matches) return;
       const dialog = document.querySelector("dialog[open]");
       if (dialog && (!open || !dialog.matches("[data-typing-dialog]"))) return;
       if (e.target instanceof Element && e.target.closest("input:not([data-typing-input]), textarea, select, [contenteditable]")) return;
@@ -33,7 +46,7 @@ export default function VisitorControls({ className = "" }: VisitorControlsProps
     };
   }, [open]);
 
-  return (
+  return phoneLayout ? null : (
     <div
       className={`visitor-utilities flex flex-col gap-[3px] ${className}`}
 

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { FiChevronDown, FiList, FiMusic, FiSearch, FiSkipBack, FiSkipForward, FiX } from "react-icons/fi";
 import styles from "@/styles/music-player.module.css";
 type SpotifyTrack = { id: string; name: string; artist: string; image: string | null; duration: number };
+const defaultTrack: SpotifyTrack = { id: "lJvRohYSrZM", name: "METAMORPHOSIS", artist: "INTERWORLD", image: null, duration: 143000 };
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 export default function MusicPlayer({ suggestions = [] }: { suggestions?: SpotifyTrack[] }) {
@@ -130,7 +131,7 @@ export default function MusicPlayer({ suggestions = [] }: { suggestions?: Spotif
     <section className={styles.panel} hidden={!open} aria-label="Music player">
       <div className={styles.nowPlaying}>
       <header className={styles.header}><span>Now playing</span><div className={styles.headerActions}><button type="button" aria-label="Previous track" disabled={queueIndex <= 0} onClick={() => playQueue(queueIndex - 1)}><FiSkipBack aria-hidden="true" /></button><button type="button" aria-label="Next track" disabled={queueIndex < 0 || queueIndex >= queue.length - 1} onClick={() => playQueue(queueIndex + 1)}><FiSkipForward aria-hidden="true" /></button><span className={styles.headerDivider} aria-hidden="true" /><button ref={closeButton} type="button" aria-label="Close music player" onClick={() => { setOpen(false); trigger.current?.focus(); }}><FiX aria-hidden="true" /></button></div></header>
-      {!youtube && <p className={styles.searchStatus} style={{ color: "#ddd", padding: "12px 0" }}>Search for a song to play.</p>}
+      {!youtube && <p className={styles.searchStatus} style={{ color: "#ddd", padding: "12px 0" }}>METAMORPHOSIS · INTERWORLD</p>}
       {youtube && <div className={styles.youtubeEmbed}><iframe ref={youtubeFrame} key={`${youtube.id}-${youtubeRequest}`} title={`YouTube player: ${youtube.name}`} src={`https://www.youtube.com/embed/${youtube.id}?autoplay=1&enablejsapi=1&playsinline=1`} width="328" height="185" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen onLoad={() => youtubeFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "https://www.youtube.com")} /></div>}
 
       <button type="button" className={styles.libraryToggle} aria-expanded={libraryOpen} aria-controls="music-library" onClick={() => setLibraryOpen(!libraryOpen)}><FiList aria-hidden="true" /><span>Playlist</span><FiChevronDown aria-hidden="true" /></button>
@@ -159,6 +160,6 @@ export default function MusicPlayer({ suggestions = [] }: { suggestions?: Spotif
       </div>
       </div>
     </section>
-    <button ref={trigger} type="button" className={styles.trigger} aria-label={open ? "Close music player" : "Open music player"} aria-expanded={open} onClick={() => setOpen(!open)}><FiMusic aria-hidden="true" />{playing && <span className={styles.equalizer} aria-hidden="true"><i /><i /><i /></span>}</button>
+    <button ref={trigger} type="button" className={styles.trigger} aria-label={open ? "Close music player" : "Open music player"} aria-expanded={open} onClick={() => { if (!youtube) setYoutube(defaultTrack); setOpen(!open); }}><FiMusic aria-hidden="true" />{playing && <span className={styles.equalizer} aria-hidden="true"><i /><i /><i /></span>}</button>
   </div>;
 }

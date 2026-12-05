@@ -10,7 +10,6 @@ export type StudioWorld = {
   local: Omit<RoomPlayer, "id" | "joinedAt" | "updatedAt">;
   players: RoomPlayer[];
   path: Point[];
-  overview: boolean;
   destination: Zone | null;
   pending: Station | null;
   brewStarted: number | null;
@@ -30,7 +29,7 @@ export const CAMPUS = {
 } as const;
 export type Zone = keyof typeof CAMPUS;
 export const ROOM_ENTRANCES = Object.fromEntries(Object.entries(CAMPUS).map(([zone, { door: [x, z] }]) => [zone, fromFloor(x, z)])) as Record<Zone, Point>;
-export const SPAWN = ROOM_ENTRANCES.atrium;
+export const SPAWN = fromFloor(0, 0);
 
 export function zoneAt(x: number, y: number): Zone {
   const wx = toX(x), wz = toZ(y);
@@ -108,7 +107,11 @@ export function nearestStation(player: Point): Station | null {
 }
 const spans = Object.values(CAMPUS).map(room => room.bounds);
 const onFloor = (x: number, z: number) => spans.some(([left,right,back,front]) => x >= left && x <= right && z >= back && z <= front);
-const obstacles = [...Object.values(FURNITURE), ...PARTITIONS, ...SEATS];
+const doorwayPosts = Object.entries(DOORWAYS).flatMap(([id, door]) => {
+  const side = id === "lab" || id === "workspace";
+  return [-1.63, 1.63].map(offset => [toX(door.x) + (side ? 0 : offset), toZ(door.y) + (side ? offset : 0), .15, .15] as const);
+});
+const obstacles = [...Object.values(FURNITURE), ...PARTITIONS, ...SEATS, ...doorwayPosts];
 export function walkable(x: number, y: number) {
   const wx = toX(x), wz = toZ(y);
   return onFloor(wx, wz) && onFloor(wx-.33, wz) && onFloor(wx+.33, wz) &&

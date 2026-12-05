@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { caseStudies } from "@/data/case-studies";
-import { AvatarPortrait, STUDIO_AVATARS, readAvatar, saveAvatar, type AvatarId } from "@/lib/studio-avatars";
+import { AvatarPortrait, STUDIO_AVATARS, saveAvatar, type AvatarId } from "@/lib/studio-avatars";
 import { BREW_MS, CAMPUS, floorDistance, nearestStation, ROOM_ENTRANCES, routeTo, screenDirection, SEAT_POSES, SPAWN, stationIds, STATIONS, walkable, zoneAt, type Zone, type StudioWorld, type Station } from "./studio-world";
 import styles from "./CommunityRoom.module.css";
 
@@ -16,9 +16,10 @@ const controls = { KeyW:"up", ArrowUp:"up", KeyS:"down", ArrowDown:"down", KeyA:
 type Direction = typeof controls[keyof typeof controls];
 
 export default function CommunityStudio() {
-  const [avatar,setAvatar] = useState<AvatarId>("explorer");
+  const [avatar,setAvatar] = useState<AvatarId | null>(null);
   const [nickname,setNickname] = useState("");
   const [joined,setJoined] = useState(false);
+  const [phone,setPhone] = useState(true);
   const [count,setCount] = useState<number | null>(null);
   const [zoneCount,setZoneCount] = useState<number | null>(null);
   const [zone,setZone] = useState<Zone>("atrium");
@@ -26,11 +27,10 @@ export default function CommunityStudio() {
   const [failed,setFailed] = useState(false);
   const [action,setAction] = useState<"foodcast" | "supremo" | "workspace" | "arcade" | null>(null);
   const [prompt,setPrompt] = useState<Station | "stand" | null>(null);
-  const [overview,setOverview] = useState(true);
   const [demo,setDemo] = useState<number | null>(null);
   const [notice,setNotice] = useState("");
   const [roster,setRoster] = useState<StudioWorld["players"]>([]);
-  const world = useRef<StudioWorld>({ id:"", joined:false, local:{...SPAWN,facing:"down",isWalking:false,isWaving:false,outfitId:"explorer",nickname:"",seat:null,hasCoffee:false},players:[],path:[],overview:true,destination:null,pending:null,brewStarted:null,effect:null });
+  const world = useRef<StudioWorld>({ id:"", joined:false, local:{...SPAWN,facing:"down",isWalking:false,isWaving:false,outfitId:"explorer",nickname:"",seat:null,hasCoffee:false},players:[],path:[],destination:null,pending:null,brewStarted:null,effect:null });
   const directions = useRef(new Map<string,Direction>());
   const waveUntil = useRef(0);
   const wakeSync = useRef<() => void>(() => {});
@@ -39,16 +39,19 @@ export default function CommunityStudio() {
   const lastTarget = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    world.current.id = crypto.randomUUID();
-    const timer = setTimeout(() => {
-      const saved = readAvatar();
-      world.current.local.outfitId = saved;
-      setAvatar(saved);
-    },0);
-    return () => clearTimeout(timer);
+    const media = matchMedia("(max-width: 700px)");
+    const update = () => { setPhone(media.matches); if (media.matches) setAction(current => current === "arcade" ? null : current); };
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
   },[]);
 
   useEffect(() => {
+    world.current.id = crypto.randomUUID();
+  },[]);
+
+  useEffect(() => {
+    if (!joined) return;
     const state = world.current;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -97,7 +100,7 @@ export default function CommunityStudio() {
     void sync();
     window.addEventListener("pagehide",leave);
     return () => { controller.abort(); clearTimeout(timer); window.removeEventListener("pagehide",leave); leave(); };
-  },[]);
+  },[joined]);
 
   const wave = useCallback(() => {
     if (!world.current.joined) { setNotice("Join the room to wave."); return; }
@@ -111,13 +114,8 @@ export default function CommunityStudio() {
     Object.assign(p, STATIONS[p.seat].at, { seat: null });
     wakeSync.current();
   },[]);
-  const changeCamera = useCallback((wide: boolean) => {
-    const state = world.current;
-    state.overview = wide;
-    if (wide) { state.path=[]; state.pending=null; state.destination=null; directions.current.clear(); }
-    setOverview(wide);
-  },[]);
   const openStation = useCallback((id: Station) => {
+    if (id === "arcade" && matchMedia("(max-width: 700px)").matches) return;
     const state = world.current;
     state.effect = { station: id, at: performance.now() };
     if (id === "commons") { wave(); wakeSync.current(); return; }
@@ -142,6 +140,7 @@ export default function CommunityStudio() {
     setAction(id);
   },[wave]);
   const visitStation = useCallback((id: Station) => {
+    if (id === "arcade" && matchMedia("(max-width: 700px)").matches) return;
     const state = world.current;
     if (!state.joined) {
       if (id === "foodcast" || id === "supremo" || id === "workspace" || id === "arcade" || id === "auditorium") openStation(id);
@@ -150,7 +149,6 @@ export default function CommunityStudio() {
     }
     if (failed) { openStation(id); return; }
     const station = STATIONS[id];
-    changeCamera(false);
     stand();
     directions.current.clear();
     stage.current?.focus({preventScroll:true});
@@ -161,7 +159,7 @@ export default function CommunityStudio() {
     state.pending = state.path.length ? id : null;
     state.destination = state.pending ? station.room : null;
     if (!state.pending) setNotice("No clear path to that prop. Try moving closer first.");
-  },[changeCamera,failed,openStation,stand]);
+  },[failed,openStation,stand]);
   const sceneFailed = useCallback(() => setFailed(true),[]);
   useEffect(() => {
     if (!action || action === "arcade") return;
@@ -191,7 +189,7 @@ export default function CommunityStudio() {
       }
       const magnitude=Math.hypot(x,y);
       p.isWalking=false;
-      if (magnitude && !state.overview && !document.hidden && !document.querySelector("dialog[open]")) {
+      if (magnitude && !document.hidden && !document.querySelector("dialog[open]")) {
         const step = next && state.path.length ? Math.min(magnitude,dt*175) : dt*175;
         const nx=p.x+x/magnitude*step,ny=p.y+y/magnitude*step;
         if (next && state.path.length) {
@@ -232,13 +230,13 @@ export default function CommunityStudio() {
     const state = world.current;
     directions.current.clear();
     stage.current?.focus({ preventScroll: true });
-    changeCamera(false); stand();
+    stand();
     state.pending=null;
     state.path = routeTo(state.local, ROOM_ENTRANCES[room]);
     state.destination = state.path.length ? room : null;
   }
 
-  const selected=STUDIO_AVATARS.find(item=>item.id===avatar)!;
+  const selected=STUDIO_AVATARS.find(item=>item.id===avatar);
   const slug=action==="foodcast"?"foodcast":"supremo-barber";
   const project=caseStudies[slug];
   const projectView=project.views.find(view=>view.label===(slug === "foodcast" ? "Forecast chart" : "Booking entry")) ?? project.views[0];
@@ -246,15 +244,14 @@ export default function CommunityStudio() {
     <header className={styles.heading}>
       <div><Link href="/" className={styles.back}>← Portfolio</Link><h1 id="studio-title">Developer Campus</h1></div>
       <div className={styles.counts}>
-        <p className={styles.count}><span aria-hidden="true" />{offline ? "Campus count unavailable" : count === null ? "Connecting to campus…" : `${count} ${count===1?"visitor":"visitors"} on campus`}</p>
+        <p className={styles.count}><span aria-hidden="true" />{!joined ? "Choose a character to join" : offline ? "Campus count unavailable" : count === null ? "Connecting to campus…" : `${count} ${count===1?"visitor":"visitors"} on campus`}</p>
         {joined && <p data-campus-zone={zone}>{CAMPUS[zone].name}{!offline && zoneCount !== null ? ` · ${zoneCount} ${zoneCount===1?"visitor":"visitors"} in this zone` : ""}</p>}
       </div>
     </header>
-    <div className={styles.layout}>
+    <div className={`${styles.layout} ${!joined ? styles.choosing : ""}`}>
       <div className={styles.play}>
         <div className={styles.hud}>
-          <span>{overview ? "Campus overview" : `Exploring · ${CAMPUS[zone].name}`}</span>
-          {joined && !failed && <button type="button" onClick={() => { changeCamera(!overview); if (overview) stage.current?.focus({preventScroll:true}); }}>{overview ? "Follow avatar" : "Overview"}</button>}
+          <span>{joined ? `Exploring · ${CAMPUS[zone].name}` : "Choose a character"}</span>
           <figure className={styles.map} aria-label={joined ? `Campus map. You are in ${CAMPUS[zone].name}` : "Campus map"}>
             <svg viewBox="-19 -19 38 34" aria-hidden="true">
               {Object.entries(CAMPUS).map(([id,{bounds:[x,r,z,f]}]) => <rect key={id} x={x} y={z} width={r-x} height={f-z} data-current={joined && zone===id}/>)}
@@ -266,7 +263,6 @@ export default function CommunityStudio() {
           onBlur={()=>directions.current.clear()}
           onKeyDown={event=>{
             if (event.target !== event.currentTarget || !joined || event.altKey || event.metaKey || event.ctrlKey) return;
-            if (world.current.overview) return;
             if(event.code==="KeyE"&&!event.repeat) {
               event.preventDefault();
               if (world.current.local.seat) stand();
@@ -275,8 +271,9 @@ export default function CommunityStudio() {
             const dir=controls[event.code as keyof typeof controls];
             if (dir) {event.preventDefault();directions.current.set(event.code,dir);}
           }}>
-          {failed ? <p className={styles.fallback}>3D isn’t available on this device. Use the room actions below to explore the studio.</p> : <Scene world={world} onAction={visitStation} onStand={stand} demo={demo} onFailure={sceneFailed}/>}
-          {!overview && !failed && prompt && <button type="button" className={styles.prompt} data-campus-prompt={prompt} onClick={() => {
+          {!joined ? <p className={styles.fallback}>Choose a character and join to enter the studio.</p> : null}
+          {joined && (failed ? <p className={styles.fallback}>3D isn’t available on this device. Use the room actions below to explore the studio.</p> : <Scene world={world} onAction={visitStation} onStand={stand} demo={demo} onFailure={sceneFailed}/>)}
+          {joined && !failed && prompt && !(phone && prompt === "arcade") && <button type="button" className={styles.prompt} data-campus-prompt={prompt} onClick={() => {
             stage.current?.focus({preventScroll:true});
             if (prompt === "stand") stand(); else visitStation(prompt);
           }}><kbd aria-hidden="true">E</kbd>{prompt === "stand" ? "Stand up" : STATIONS[prompt].label}</button>}
@@ -288,10 +285,11 @@ export default function CommunityStudio() {
           <p>{caseStudies[demo === 0 ? "foodcast" : "supremo-barber"].summary}</p>
         </div>}
         <div className={styles.controlRow}>
-          <p id="studio-controls">{joined ? "Focus the campus to move with WASD or arrow keys. Tap the floor to walk or tap a prop to use it." : "Pick a character and join to walk around. Project previews and the typing test are also in the directory."}</p>
-          {joined && !failed && !overview && <div className={styles.pad} aria-label="Movement controls">
+          <p id="studio-controls">{joined ? "Focus the campus to move with WASD or arrow keys. Tap the floor to walk or tap a prop to use it." : "Pick a character and join to walk around."}</p>
+          {joined && !failed && <div className={styles.pad} aria-label="Movement controls">
             {([["up","↑"],["left","←"],["down","↓"],["right","→"]] as const).map(([dir,label])=><button key={dir} type="button" aria-label={`Move ${dir}`}
               onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);directions.current.set(`pointer-${e.pointerId}`,dir);}}
+              data-direction={dir}
               onPointerUp={e=>directions.current.delete(`pointer-${e.pointerId}`)} onPointerCancel={e=>directions.current.delete(`pointer-${e.pointerId}`)}
               onLostPointerCapture={e=>directions.current.delete(`pointer-${e.pointerId}`)}
               onKeyDown={e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();directions.current.set(`button-${dir}`,dir);}}}
@@ -305,7 +303,7 @@ export default function CommunityStudio() {
           <div className={styles.characterStage} data-avatar-preview aria-hidden="true">
             {STUDIO_AVATARS.map(item => <Image key={item.id} src={`/community/avatars/full/${item.id}.webp`} width={320} height={384} alt="" loading="eager" unoptimized data-selected={item.id === avatar} />)}
           </div>
-          <figcaption aria-live="polite"><p className={styles.name}>{selected.name}</p><p className={styles.description}>{selected.description}</p></figcaption>
+          <figcaption aria-live="polite"><p className={styles.name}>{selected?.name ?? "Choose a character"}</p><p className={styles.description}>{selected?.description ?? "Select a character below to join."}</p></figcaption>
         </figure>
         <div className={styles.avatars} role="group" aria-label="Playable characters">{STUDIO_AVATARS.map(item => <button type="button" key={item.id} aria-label={item.name} aria-pressed={item.id === avatar} onClick={() => {
           setAvatar(item.id);
@@ -314,15 +312,15 @@ export default function CommunityStudio() {
         }}><AvatarPortrait id={item.id}/><span>{item.name}</span></button>)}</div>
         <form onSubmit={event=>{
           event.preventDefault();
+          if (!selected) return;
           const state=world.current;
           state.local.nickname=nickname.trim()||selected.name;
           if(!state.joined){state.joined=true;setJoined(true);setNotice("Joined the campus at the Atrium."); wakeSync.current();}
-          changeCamera(false);
           if (!failed) stage.current?.focus({ preventScroll: true });
         }}>
           <label htmlFor="studio-nickname">Nickname <span>(optional)</span></label>
           <input id="studio-nickname" name="nickname" maxLength={16} value={nickname} onChange={event=>setNickname(event.target.value)} autoComplete="off" />
-          <button className={`${styles.join} pixel-control pixel-primary`} type="submit">{joined ? "Return to studio" : "Join room"}</button>
+          <button className={`${styles.join} pixel-control pixel-primary`} type="submit" disabled={!selected}>{joined ? "Return to studio" : "Join room"}</button>
           {offline && <p>Live connection unavailable. You can still explore locally.</p>}
         </form>
       </aside>
@@ -331,7 +329,7 @@ export default function CommunityStudio() {
         <ul className={styles.rooms} aria-label="Studio rooms and actions">
           {(Object.keys(CAMPUS) as Zone[]).map(room => <li key={room}>
             {joined && !failed ? <button type="button" className={styles.roomLink} aria-current={room === zone ? "location" : undefined} aria-label={`Walk to ${CAMPUS[room].name}`} onClick={() => walkTo(room)}>{CAMPUS[room].name}</button> : <strong>{CAMPUS[room].name}</strong>}
-            {stationIds.filter(id => STATIONS[id].room === room).map(id => <button key={id} type="button" onClick={() => visitStation(id)}>{STATIONS[id].label}</button>)}
+            {stationIds.filter(id => STATIONS[id].room === room && !(phone && id === "arcade")).map(id => <button key={id} type="button" onClick={() => visitStation(id)}>{STATIONS[id].label}</button>)}
           </li>)}
         </ul>
         <p className={styles.notice} role="status">{notice}</p>

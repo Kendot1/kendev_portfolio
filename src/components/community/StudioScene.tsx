@@ -3,9 +3,10 @@
 import { useEffect, useRef, type RefObject } from "react";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { BREW_MS, DOORWAYS, floorDistance, fromFloor, routeTo, STATIONS, STUDIO_CAMERA, toX, toZ, zoneAt, type Station, type StudioWorld } from "./studio-world";
+import { BREW_MS, floorDistance, fromFloor, routeTo, STATIONS, STUDIO_CAMERA, toX, toZ, zoneAt, type Station, type StudioWorld } from "./studio-world";
 import { buildStudio } from "./studio-set";
 import { buildAvatar } from "./studio-avatar-model";
+import { RemoteMovement, visibleSpeed } from "./remote-movement";
 
 export default function StudioScene({world,onAction,onStand,demo,onFailure}: {world: RefObject<StudioWorld>; onAction:(id:Station)=>void; onStand:()=>void; demo:number|null; onFailure:()=>void}) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -98,34 +99,44 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
       return tex;
     }
     const figures=new Map<string,ReturnType<typeof buildAvatar>>();
+    const movements=new Map<string,RemoteMovement>();
+    const nameTags=new Map<string,{sprite:T.Sprite; texture:T.CanvasTexture; material:T.SpriteMaterial; name:string}>();
+    function removeNameTag(id:string) {
+      const tag=nameTags.get(id); if(!tag)return;
+      tag.sprite.removeFromParent();tag.texture.dispose();tag.material.dispose();nameTags.delete(id);
+    }
+    function updateNameTag(id:string,name:string,root:T.Object3D) {
+      const tag=nameTags.get(id);
+      if(tag && tag.name===name) { if(tag.sprite.parent!==root) root.add(tag.sprite); return; }
+      removeNameTag(id);
+      const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;
+      const ctx=canvas.getContext('2d');if(!ctx)return;
+      ctx.fillStyle='rgba(30,30,30,.86)';ctx.beginPath();ctx.roundRect(4,4,504,88,22);ctx.fill();
+      ctx.font='600 48px sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name || 'Visitor',256,48,470);
+      const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+      const material=new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false});
+      const sprite=new T.Sprite(material);sprite.position.set(0,1.75,0);sprite.scale.set(2.1,.394,1);root.add(sprite);
+      nameTags.set(id,{sprite,texture,material,name});
+    }
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const theme=()=> {soft.intensity=document.documentElement.dataset.theme==='dark'?1.3:1.75;};
     const observer=new MutationObserver(theme);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});theme();
     let aspect=1;
     let inView=true;
     const visibility=new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;});visibility.observe(el);
-    let half=1;
-    let targetHalf=1;
-    const target=new T.Vector3(0,.45,-2.2);
-    const follow=new T.Vector3();
-    const overviewTarget=target.clone(), look=new T.Vector3();
+    let half=5.8;
+    const initial=world.current.local;
+    const target=new T.Vector3(toX(initial.x),.7,toZ(initial.y));
+    const follow=new T.Vector3(), look=new T.Vector3();
     const playerHead=new T.Vector3(), hitPoint=new T.Vector3(), projected=new T.Vector3();
     const occlusion=new T.Ray();
     const pointer=new T.Vector2();
-    const doorList=Object.entries(DOORWAYS);
     const offset=new T.Vector3(...STUDIO_CAMERA);
-    const overviewBounds = new T.Box3(new T.Vector3(-18,-.8,-18),new T.Vector3(18,3,14));
     camera.position.copy(target).add(offset);camera.lookAt(target);camera.updateMatrixWorld();
-    let widthNeed=0, heightNeed=0;
-    for (const x of [overviewBounds.min.x,overviewBounds.max.x]) for (const y of [overviewBounds.min.y,overviewBounds.max.y]) for (const z of [overviewBounds.min.z,overviewBounds.max.z]) {
-      const p=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
-      widthNeed=Math.max(widthNeed,Math.abs(p.x));heightNeed=Math.max(heightNeed,Math.abs(p.y));
-    }
     const projection=()=>{camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();};
     const resize=()=>{
       const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
-      aspect=w/h;targetHalf=Math.max(heightNeed,widthNeed/aspect)*1.04;
-      if (world.current.overview) half=targetHalf;
+      aspect=w/h;half=Math.max(5.8,7.1/aspect);
       projection();renderer.setSize(w,h,false);
     };
     const size=new ResizeObserver(resize);size.observe(el);resize();
@@ -133,7 +144,7 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
     const handle=(event:MouseEvent) => {
       const rect=el.getBoundingClientRect();
       const state=world.current;
-      if (!state.joined || state.overview) return;
+      if (!state.joined) return;
       ray.setFromCamera(pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
       el.parentElement?.focus({ preventScroll:true });
       const hit=ray.intersectObjects(picks).find(({object})=>object.visible);
@@ -156,34 +167,21 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
       const dt=Math.min(.05,(now-previous)/1000);previous=now;if(document.hidden||!inView||el.clientWidth===0)return;
       const state=world.current;
       const p=state.local, zone=zoneAt(p.x,p.y);
-      let followHalf=Math.max(5.8,7.1/aspect);
-      if (!state.overview) {
-        const selected=state.destination;
-        const hub = selected === "commons" ? "lab" : selected === "arcade" ? "workspace" : selected;
-        const nextRoom = zone === "atrium" ? hub : zone === "lab" && selected === "commons" ? "commons" : zone === "workspace" && selected === "arcade" ? "arcade" : zone;
-        let door = nextRoom && nextRoom !== "atrium" ? DOORWAYS[nextRoom] : undefined;
-        if (!door) door=doorList.reduce((nearest,[,point])=>floorDistance(p,point)<floorDistance(p,nearest)?point:nearest,DOORWAYS.coffee);
-        follow.set(toX(p.x),.7,toZ(p.y));
-        look.set(toX(door.x),.7,toZ(door.y)).sub(follow).clampLength(0,10);
-        follow.addScaledVector(look,.35);
-        const dx=toX(door.x)-follow.x, dz=toZ(door.y)-follow.z;
-        followHalf=Math.max(followHalf,(Math.abs(dx*.76-dz*.65)+1.2)/aspect,Math.abs(dx*.4+dz*.48)+2.3);
-      }
+      follow.set(toX(p.x),.7,toZ(p.y));
       const ease=reduced.matches?1:1-Math.exp(-6*dt);
-      target.lerp(state.overview?overviewTarget:follow,ease);
-      half += ((state.overview?targetHalf:followHalf)-half)*ease;
+      target.lerp(follow,ease);
       projection();camera.position.copy(target).add(offset);camera.lookAt(target);camera.updateMatrixWorld();
       playerHead.set(toX(p.x),p.seat?1:1.15,toZ(p.y));
       occlusion.set(hitPoint.copy(playerHead).add(offset),look.copy(offset).normalize().negate());
       for(const {mesh,bounds,solid,faded} of walls){
-        const blocked=!state.overview && occlusion.intersectBox(bounds,projected) && projected.distanceTo(occlusion.origin)<offset.length();
+        const blocked=occlusion.intersectBox(bounds,projected) && projected.distanceTo(occlusion.origin)<offset.length();
         faded.opacity=T.MathUtils.lerp(faded.opacity,blocked?.22:1,reduced.matches?1:1-Math.exp(-16*dt));
         mesh.material=faded.opacity>.99?solid:faded;
         mesh.castShadow=mesh.material===solid;
       }
       const brew=state.brewStarted===null?0:Math.min(1,(now-state.brewStarted)/BREW_MS);
       projected.set(-2,1.7,11.86).project(camera);
-      const brewing=brew>0 && !state.overview && zone==='coffee' && Math.abs(projected.x)<1 && Math.abs(projected.y)<1;
+      const brewing=brew>0 && zone==='coffee' && Math.abs(projected.x)<1 && Math.abs(projected.y)<1;
       cup.visible=liquid.visible=brewing;
       pour.visible=brewing&&!reduced.matches;
       liquid.position.y=1.34+.214*(reduced.matches?1:brew);
@@ -192,7 +190,7 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
         if(mesh.visible){const t=(brew*2+i/3)%1;mesh.position.set(-2+Math.sin(t*6+i)*.12,1.7+.52*t,11.86);mesh.scale.setScalar(.4+.7*t);}
       });
       for(const {id,mat} of displays){
-        const active=!state.overview && zone===STATIONS[id].room && floorDistance(p,STATIONS[id].at)<2.6;
+        const active=zone===STATIONS[id].room && floorDistance(p,STATIONS[id].at)<2.6;
         mat.color.setHex(active?0xe7e7e7:0x565656);
         mat.emissive.setHex(active?0x525252:0x000000);
       }
@@ -207,18 +205,32 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
         const press=!reduced.matches && flash===mesh.userData.station ? .025*Math.sin((now-state.effect!.at)/550*Math.PI) : 0;
         mesh.scale.y=mesh.userData.originalScale*(1-press);
       }
-      const list=state.joined?[{...state.local,id:'local'},...state.players.filter(p=>p.id!==state.id)]:[];
-      const ids=new Set(list.map(p=>p.id));for(const [id,f] of figures)if(!ids.has(id)){scene.remove(f.root);figures.delete(id);}
+      const list=state.joined?[{...state.local,id:'local',isLocal:true as const},...state.players.filter(p=>p.id!==state.id).map(p=>({...p,id:`remote:${p.id}`,isLocal:false as const}))]:[];
+      const ids=new Set(list.map(p=>p.id));for(const [id,f] of figures)if(!ids.has(id)){scene.remove(f.root);figures.delete(id);movements.delete(id);removeNameTag(id);}
       for(const p of list){
         let f=figures.get(p.id);
         if(!f||f.kind!==p.outfitId){if(f)scene.remove(f.root);f=buildAvatar(p.outfitId,shape);scene.add(f.root);f.root.position.set(toX(p.x),.08,toZ(p.y));figures.set(p.id,f);}
-        const blend=reduced.matches || (p.id==='local' && !p.seat && f.root.position.y<.085)?1:1-Math.exp(-11*dt);
-        f.root.position.x+=(toX(p.x)-f.root.position.x)*blend;f.root.position.z+=(toZ(p.y)-f.root.position.z)*blend;
+        let walking=p.isWalking;
+        if(p.isLocal) {
+          const blend=reduced.matches || (!p.seat && f.root.position.y<.085)?1:1-Math.exp(-11*dt);
+          f.root.position.x+=(toX(p.x)-f.root.position.x)*blend;f.root.position.z+=(toZ(p.y)-f.root.position.z)*blend;
+        } else {
+          updateNameTag(p.id,p.nickname,f.root);
+          let movement=movements.get(p.id);
+          if(!movement){movement=new RemoteMovement();movements.set(p.id,movement);}
+          movement.push(p,now);
+          const position=movement.sample(now);
+          if(position){
+            const next={x:toX(position.x),y:toZ(position.y)};
+            walking=visibleSpeed({x:f.root.position.x,y:f.root.position.z},next,dt)>.02;
+            f.root.position.x=next.x;f.root.position.z=next.y;
+          }
+        }
         const facing=({down:0,up:Math.PI,left:-Math.PI/2,right:Math.PI/2})[p.facing]??0;
         const angle=Math.atan2(Math.sin(facing-f.root.rotation.y),Math.cos(facing-f.root.rotation.y));
         f.root.rotation.y+=angle*(reduced.matches?1:1-Math.exp(-18*dt));
         f.cup.visible=p.hasCoffee;
-        const step = p.isWalking&&!reduced.matches ? Math.sin(now*.014)*.43 : 0;
+        const step = walking&&!reduced.matches ? Math.sin(now*.014)*.43 : 0;
         const poseBlend=reduced.matches?1:1-Math.exp(-18*dt);
         const pelvis=p.seat==='auditorium-seat'?.10:p.seat?.26:.08;
         f.root.position.y=T.MathUtils.lerp(f.root.position.y,pelvis,poseBlend);
@@ -228,7 +240,7 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
       }
       renderer.render(scene,camera);
     });
-    return ()=>{disposed=true;renderer.setAnimationLoop(null);observer.disconnect();size.disconnect();visibility.disconnect();el.removeEventListener('click',handle);el.removeEventListener('webglcontextlost',lost);geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());plaque.dispose();labels.forEach(m=>m.dispose());renderer.dispose();};
+    return ()=>{disposed=true;renderer.setAnimationLoop(null);observer.disconnect();size.disconnect();visibility.disconnect();el.removeEventListener('click',handle);el.removeEventListener('webglcontextlost',lost);for(const id of nameTags.keys())removeNameTag(id);geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());plaque.dispose();labels.forEach(m=>m.dispose());renderer.dispose();};
   },[world,onAction,onStand,onFailure]);
   return <canvas ref={canvas} className="block h-full w-full" aria-hidden="true" data-studio-canvas />;
 }

@@ -8,7 +8,7 @@ export function buildStudio(b: Shape, orb: Shape, sign: (text: string, x: number
   for (const [id, { bounds: [left, right, back, front] }] of Object.entries(CAMPUS)) {
     const x=(left+right)/2, z=(back+front)/2, w=right-left, d=front-back;
     const atrium=id==='atrium';
-    b(x,-.39,z,w,.8,d,atrium?0x9d9d9d:0x888888,.20);
+    b(x,-.43,z,w,.8,d,atrium?0x9d9d9d:0x888888,.20);
     b(x,-.055,z,w,.13,d,atrium?0xdfdfdf:0xc5c5c5,.05);
   }
   for (const [x,z,w,d,h] of PARTITIONS) wall(b(x,h/2+.02,z,w,h,d,0xbcbcbc,.16));
