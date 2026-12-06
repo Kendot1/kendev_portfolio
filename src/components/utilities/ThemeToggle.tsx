@@ -61,7 +61,8 @@ export default function ThemeToggle() {
 
   function select(next: ThemePreference) {
     current.current = next;
-    applyTheme(next);
+    const rect = trigger.current?.getBoundingClientRect();
+    applyTheme(next, rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : undefined);
     setPreference(next);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);

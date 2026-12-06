@@ -115,6 +115,24 @@
   }
 }
 
+@property --theme-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Snapshot reveal connects the appearance change to its control. */
+:root[data-theme-transition="pixel"]::view-transition-new(root) {
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+:root[data-theme-transition="pixel"]::view-transition-group(root) { animation-duration: 400ms; }
+:root[data-theme-transition="pixel"]::view-transition-old(root),
+:root[data-theme-transition="pixel"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root[data-theme-transition="fade"]::view-transition-group(root),
+:root[data-theme-transition="fade"]::view-transition-old(root),
+:root[data-theme-transition="fade"]::view-transition-new(root) { animation-duration: 160ms; }
+
 /* The inset surface separates navigation from the landscape; fill marks state. */
 .site-header { font-family: var(--font-sidebar), Arial, sans-serif; }
 .section-nav-link, .sidebar-utility, .sidebar-icon { border-radius: 9px; color: var(--muted); transition: background-color 140ms, color 140ms, translate 90ms; }

@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { caseStudies } from "@/data/case-studies";
 import { AvatarPortrait, STUDIO_AVATARS, saveAvatar, type AvatarId } from "@/lib/studio-avatars";
-import { BREW_MS, CAMPUS, floorDistance, nearestStation, ROOM_ENTRANCES, routeTo, screenDirection, SEAT_POSES, SPAWN, stationIds, STATIONS, walkable, zoneAt, type Zone, type StudioWorld, type Station } from "./studio-world";
+import { BREW_MS, CAMPUS, floorDistance, nearestStation, routeTo, screenDirection, SEAT_POSES, SPAWN, stationIds, STATIONS, walkable, zoneAt, type Zone, type StudioWorld, type Station } from "./studio-world";
 import styles from "./CommunityRoom.module.css";
 
 const Scene = dynamic(() => import("./StudioScene"), { ssr: false, loading: () => <p className={styles.fallback}>Loading 3D studio…</p> });
@@ -226,16 +226,6 @@ export default function CommunityStudio() {
     return ()=>{cancelAnimationFrame(frame);window.removeEventListener("keyup",release);window.removeEventListener("blur",reset);document.removeEventListener("visibilitychange",reset);};
   },[joined,openStation,stand]);
 
-  function walkTo(room: keyof typeof ROOM_ENTRANCES) {
-    const state = world.current;
-    directions.current.clear();
-    stage.current?.focus({ preventScroll: true });
-    stand();
-    state.pending=null;
-    state.path = routeTo(state.local, ROOM_ENTRANCES[room]);
-    state.destination = state.path.length ? room : null;
-  }
-
   const selected=STUDIO_AVATARS.find(item=>item.id===avatar);
   const slug=action==="foodcast"?"foodcast":"supremo-barber";
   const project=caseStudies[slug];
@@ -272,7 +262,7 @@ export default function CommunityStudio() {
             if (dir) {event.preventDefault();directions.current.set(event.code,dir);}
           }}>
           {!joined ? <p className={styles.fallback}>Choose a character and join to enter the studio.</p> : null}
-          {joined && (failed ? <p className={styles.fallback}>3D isn’t available on this device. Use the room actions below to explore the studio.</p> : <Scene world={world} onAction={visitStation} onStand={stand} demo={demo} onFailure={sceneFailed}/>)}
+          {joined && (failed ? <p className={styles.fallback}>3D isn’t available on this device. Use the accessible actions below.</p> : <Scene world={world} onAction={visitStation} onStand={stand} demo={demo} onFailure={sceneFailed}/>)}
           {joined && !failed && prompt && !(phone && prompt === "arcade") && <button type="button" className={styles.prompt} data-campus-prompt={prompt} onClick={() => {
             stage.current?.focus({preventScroll:true});
             if (prompt === "stand") stand(); else visitStation(prompt);
@@ -285,7 +275,7 @@ export default function CommunityStudio() {
           <p>{caseStudies[demo === 0 ? "foodcast" : "supremo-barber"].summary}</p>
         </div>}
         <div className={styles.controlRow}>
-          <p id="studio-controls">{joined ? "Focus the campus to move with WASD or arrow keys. Tap the floor to walk or tap a prop to use it." : "Pick a character and join to walk around."}</p>
+          <p id="studio-controls">{joined ? "Focus the campus to move with WASD or arrow keys. Press E near a prop to interact. Tap the floor to walk or tap a prop to use it." : "Pick a character and join to walk around."}</p>
           {joined && !failed && <div className={styles.pad} aria-label="Movement controls">
             {([["up","↑"],["left","←"],["down","↓"],["right","→"]] as const).map(([dir,label])=><button key={dir} type="button" aria-label={`Move ${dir}`}
               onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);directions.current.set(`pointer-${e.pointerId}`,dir);}}
@@ -296,6 +286,10 @@ export default function CommunityStudio() {
               onKeyUp={()=>directions.current.delete(`button-${dir}`)} onBlur={()=>directions.current.delete(`button-${dir}`)}>{label}</button>)}
           </div>}
         </div>
+        {joined && failed && <div aria-label="Accessible studio actions">{stationIds.filter(id => !(phone && id === "arcade")).map(id => <button className="min-h-11 px-2 underline" key={id} type="button" onClick={() => visitStation(id)}>{STATIONS[id].label}</button>)}<button className="min-h-11 px-2 underline" type="button" onClick={stand}>Stand up</button></div>}
+        <p className="sr-only" aria-live="polite">{joined && !failed && prompt ? (prompt === "stand" ? "Press E to stand up" : `Press E to ${STATIONS[prompt].label}`) : ""}</p>
+        <p className={styles.notice} role="status">{notice}</p>
+        {roster.length>0 && <ul className={styles.roster} aria-label="Nearby visitors">{roster.map(player=><li key={player.id}><AvatarPortrait id={player.outfitId}/>{player.nickname}{player.isWaving ? " · waving" : player.seat ? " · sitting" : ""}</li>)}</ul>}
       </div>
       <aside className={styles.picker} aria-labelledby="character-title">
         <h2 id="character-title">Choose a character</h2>
@@ -324,17 +318,6 @@ export default function CommunityStudio() {
           {offline && <p>Live connection unavailable. You can still explore locally.</p>}
         </form>
       </aside>
-      <div className={styles.directory}>
-        <h2>Campus directory</h2>
-        <ul className={styles.rooms} aria-label="Studio rooms and actions">
-          {(Object.keys(CAMPUS) as Zone[]).map(room => <li key={room}>
-            {joined && !failed ? <button type="button" className={styles.roomLink} aria-current={room === zone ? "location" : undefined} aria-label={`Walk to ${CAMPUS[room].name}`} onClick={() => walkTo(room)}>{CAMPUS[room].name}</button> : <strong>{CAMPUS[room].name}</strong>}
-            {stationIds.filter(id => STATIONS[id].room === room && !(phone && id === "arcade")).map(id => <button key={id} type="button" onClick={() => visitStation(id)}>{STATIONS[id].label}</button>)}
-          </li>)}
-        </ul>
-        <p className={styles.notice} role="status">{notice}</p>
-        {roster.length>0 && <ul className={styles.roster} aria-label="Nearby visitors">{roster.map(player=><li key={player.id}><AvatarPortrait id={player.outfitId}/>{player.nickname}{player.isWaving ? " · waving" : player.seat ? " · sitting" : ""}</li>)}</ul>}
-      </div>
     </div>
     {(action==="foodcast"||action==="supremo") && <dialog ref={preview} className={styles.preview} aria-labelledby="project-station-title" onCancel={e=>{e.preventDefault();setAction(null);}}>
       <header><h2 id="project-station-title">{project.title}</h2><button type="button" onClick={()=>setAction(null)}>Close</button></header>

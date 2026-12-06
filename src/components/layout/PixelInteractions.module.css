@@ -1,0 +1,25 @@
+.layer, .bracket {
+  position: fixed;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+.layer { inset: 0; overflow: hidden; }
+.trail, .burst { position: absolute; background: var(--ink); opacity: .65; }
+.trail { animation: trail 420ms steps(4, end) forwards; }
+.burst { animation: burst 560ms steps(5, end) forwards; }
+.bracket {
+  color: var(--ink);
+  background: linear-gradient(currentColor, currentColor) left top / 8px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) left top / 2px 8px no-repeat,
+    linear-gradient(currentColor, currentColor) right top / 8px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) right top / 2px 8px no-repeat,
+    linear-gradient(currentColor, currentColor) left bottom / 8px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) left bottom / 2px 8px no-repeat,
+    linear-gradient(currentColor, currentColor) right bottom / 8px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) right bottom / 2px 8px no-repeat;
+  opacity: .7;
+}
+.bracket[hidden] { display: none; }
+@keyframes trail { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+@keyframes burst { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce), print { .layer, .bracket { display: none; } }
