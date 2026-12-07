@@ -6,7 +6,7 @@ import ThemeToggle from "@/components/utilities/ThemeToggle";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import VisitorControls from "@/components/utilities/VisitorControls";
 import LivePresencePoke from "@/components/utilities/LivePresencePoke";
-import { FiDownload, FiMail, FiFolder, FiBriefcase, FiLayers, FiBookOpen, FiAward, FiMenu, FiX } from "react-icons/fi";
+import { FiMail, FiFolder, FiBriefcase, FiLayers, FiBookOpen, FiAward, FiMenu, FiX } from "react-icons/fi";
 import { portfolioContacts } from "@/data/portfolio";
 
 const links = [
@@ -93,7 +93,6 @@ export default function Navbar({ name }: { name: string }) {
     <div id="mobile-menu" className="navigation-panel flex min-h-0 flex-1 flex-col tablet:absolute tablet:inset-x-0 tablet:top-full tablet:hidden tablet:max-h-[calc(100dvh_-_72px)] tablet:overflow-y-auto tablet:overscroll-contain tablet:rounded-b-2xl tablet:border tablet:border-t-0 tablet:border-line tablet:bg-surface tablet:px-6 tablet:pt-4 tablet:pb-6 tablet:shadow-[0_14px_24px_rgb(23_33_38_/_8%)] tablet:data-[menu-open=true]:block max-[380px]:px-5" data-menu-open={open}>
       <nav id="mobile-navigation" className="mobile-nav hidden tablet:flex tablet:flex-col tablet:gap-[3px] tablet:pb-4" aria-label="Mobile navigation" hidden={!open}>{links.map(link => <a className="section-nav-link flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px]" key={link.id} href={`/#${link.id}`} aria-current={active === link.id ? "location" : undefined} onClick={event => selectSection(event, link.id)}><link.Icon className="nav-icon size-4" aria-hidden="true" />{link.label}</a>)}</nav>
       <div className="navigation-utilities flex flex-col gap-[3px] pt-4 tablet:border-t tablet:border-line" data-menu-open={open} aria-label="Portfolio utilities">
-        <a className="sidebar-utility flex min-h-11 items-center gap-3 px-3 py-1.5 text-[13px] tablet:min-h-12 tablet:text-[14px] [&_svg]:size-4" href="/resume.pdf" download="Kenneth-Bitun-Resume.pdf" title="Temporary PDF — resume being updated"><FiDownload aria-hidden="true" /><span>Resume</span></a>
         <PortfolioTerminal />
         <VisitorControls />
       </div>

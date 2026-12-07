@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function CommunityPage() {
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-8">
+    <div className="campus-page">
       <CommunityStudio />
     </div>
   );

@@ -1,0 +1,110 @@
+.widget {
+  position: fixed;
+  z-index: 60;
+  right: 16px;
+  bottom: 84px;
+  width: min(272px, calc(var(--visible-width, 100vw) - 16px));
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-family: var(--font-body), sans-serif;
+  pointer-events: none;
+}
+.widget :is(button, form, .toolbar, .replyCard) { pointer-events: auto; }
+.widget :is(button, input, a):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.spriteButton {
+  position: relative;
+  width: 96px;
+  height: 104px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.spriteButton[data-dragging] { cursor: grabbing; }
+.sprite {
+  position: absolute;
+  inset: 0 auto auto 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  transform: scale(.5);
+  transform-origin: top left;
+  pointer-events: none;
+}
+.thinkingDot {
+  position: absolute;
+  right: 2px;
+  top: 9px;
+  width: 7px;
+  height: 7px;
+  background: #eeb34f;
+  box-shadow: 0 0 0 1px #704309;
+  pointer-events: none;
+}
+.toolbar, .form {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px #0002;
+}
+.toolbar { border-radius: 999px; padding: 0 4px; gap: 2px; }
+.tool, .form button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.tool[aria-disabled="true"], .form button:disabled { color: var(--muted); cursor: not-allowed; }
+.tool:hover:not([aria-disabled="true"]), .form button:hover:not(:disabled) { background: var(--active-surface); }
+.tool:active:not([aria-disabled="true"]), .form button:active:not(:disabled) { box-shadow: inset 0 0 0 1px currentColor; }
+.separator { width: 1px; height: 18px; background: var(--line); }
+.tooltip {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tool:focus-visible .tooltip { display: block; }
+@media (hover: hover) { .tool:hover .tooltip { display: block; } }
+.form { width: 100%; border-radius: 8px; padding-left: 10px; }
+.form[hidden] { display: none; }
+.form input { flex: 1; min-width: 0; min-height: 44px; font-size: 1rem; background: transparent; }
+.form input::placeholder { color: var(--muted); }
+.response { width: 100%; }
+.response:not(:has(.replyCard)) { position: absolute; }
+.replyCard {
+  color: #24221f;
+  background: #faf8f2;
+  border: 1px solid #8c8880;
+  border-radius: 2px;
+  clip-path: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+  padding: 10px 12px;
+  max-height: clamp(56px, calc(var(--visible-height, 100dvh) - 205px), 176px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.replyCard h2 { font-size: inherit; font-weight: 700; }
+.replyCard p { margin-top: 3px; }
+.replyCard a { display: inline-block; margin-top: 4px; padding-block: 4px; text-decoration: underline; }
+.replyCard a:focus-visible { outline-color: #24221f; }
+@media print { .widget { display: none; } }

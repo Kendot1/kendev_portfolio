@@ -19,6 +19,7 @@ export default function CommunityStudio() {
   const [avatar,setAvatar] = useState<AvatarId | null>(null);
   const [nickname,setNickname] = useState("");
   const [joined,setJoined] = useState(false);
+  const [pickerOpen,setPickerOpen] = useState(false);
   const [phone,setPhone] = useState(true);
   const [count,setCount] = useState<number | null>(null);
   const [zoneCount,setZoneCount] = useState<number | null>(null);
@@ -240,6 +241,7 @@ export default function CommunityStudio() {
     </header>
     <div className={`${styles.layout} ${!joined ? styles.choosing : ""}`}>
       <div className={styles.play}>
+        {joined && <button type="button" className={styles.changeCharacter} onClick={()=>setPickerOpen(true)}>Change character</button>}
         <div className={styles.hud}>
           <span>{joined ? `Exploring · ${CAMPUS[zone].name}` : "Choose a character"}</span>
           <figure className={styles.map} aria-label={joined ? `Campus map. You are in ${CAMPUS[zone].name}` : "Campus map"}>
@@ -291,7 +293,8 @@ export default function CommunityStudio() {
         <p className={styles.notice} role="status">{notice}</p>
         {roster.length>0 && <ul className={styles.roster} aria-label="Nearby visitors">{roster.map(player=><li key={player.id}><AvatarPortrait id={player.outfitId}/>{player.nickname}{player.isWaving ? " · waving" : player.seat ? " · sitting" : ""}</li>)}</ul>}
       </div>
-      <aside className={styles.picker} aria-labelledby="character-title">
+      <aside className={`${styles.picker} ${pickerOpen ? styles.pickerOverlay : ""}`} aria-labelledby="character-title" aria-hidden={joined && !pickerOpen}>
+        {joined && <button type="button" className={styles.pickerClose} onClick={()=>setPickerOpen(false)}>Close character picker</button>}
         <h2 id="character-title">Choose a character</h2>
         <figure className={styles.selection}>
           <div className={styles.characterStage} data-avatar-preview aria-hidden="true">
@@ -310,6 +313,7 @@ export default function CommunityStudio() {
           const state=world.current;
           state.local.nickname=nickname.trim()||selected.name;
           if(!state.joined){state.joined=true;setJoined(true);setNotice("Joined the campus at the Atrium."); wakeSync.current();}
+          else if (pickerOpen) setPickerOpen(false);
           if (!failed) stage.current?.focus({ preventScroll: true });
         }}>
           <label htmlFor="studio-nickname">Nickname <span>(optional)</span></label>

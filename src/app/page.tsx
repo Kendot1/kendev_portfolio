@@ -7,6 +7,7 @@ import Hero from "@/components/sections/Hero";
 
 import Projects from "@/components/sections/Projects";
 import StackShowcase from "@/components/sections/StackShowcase";
+import StudioBot from "@/components/utilities/StudioBot";
 import { backgroundSections, education } from "@/data/portfolio";
 import { pageShell, sectionHeading, sectionNumber, sectionSpacing } from "@/lib/styles";
 
@@ -81,6 +82,7 @@ export default function Home() {
         </div>
       </section>
       <Contact />
+      <StudioBot />
     </>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { BREW_MS, floorDistance, fromFloor, routeTo, STATIONS, STUDIO_CAMERA, toX, toZ, zoneAt, type Station, type StudioWorld } from "./studio-world";
+import { BREW_MS, floorDistance, fromFloor, nearestStation, routeTo, STATIONS, STUDIO_CAMERA, toX, toZ, zoneAt, type Station, type StudioWorld } from "./studio-world";
 import { buildStudio } from "./studio-set";
 import { buildAvatar } from "./studio-avatar-model";
 import { RemoteMovement, visibleSpeed } from "./remote-movement";
@@ -33,6 +33,9 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
         sun.position.set(-16,33,20);
         Object.assign(sun.shadow.camera,{left:-28,right:28,top:24,bottom:-24,far:80});
     sun.shadow.normalBias = .035; sun.shadow.radius = 3; scene.add(sun);
+    const cafeLight=new T.PointLight(0xffbb78,32,9,2);cafeLight.position.set(-1,3.5,11);scene.add(cafeLight);
+    const stageLight=new T.SpotLight(0xffe2b4,90,18,Math.PI/5,.7,2);
+    stageLight.position.set(0,7,-12);stageLight.target.position.set(0,.3,-15.5);scene.add(stageLight,stageLight.target);
     const materials = new Map<number,T.MeshStandardMaterial>();
     const geometries = new Map<string,T.BufferGeometry>();
     const textures = new Set<T.Texture>();
@@ -69,6 +72,11 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
       const faded=custom(mesh); faded.transparent=true; faded.depthWrite=false;
       walls.push({mesh,bounds:new T.Box3().setFromObject(mesh),solid:mesh.material as T.MeshStandardMaterial,faded});
     }).map(([id,mesh])=>{ const mat=custom(mesh); mesh.material=mat; return {id,mat}; });
+    const highlightMaterials=new Map<T.Mesh,T.MeshStandardMaterial>();
+    for (const mesh of picks) {
+      if (!(mesh.material instanceof T.MeshStandardMaterial) || displays.some(display=>display.mat===mesh.material)) continue;
+      const material=custom(mesh);mesh.material=material;highlightMaterials.set(mesh,material);
+    }
     const cup=b(-2,1.43,11.86,.34,.29,.33,0xf2f2f2,.06);
     const liquid=b(-2,1.52,11.86,.275,.035,.265,0x363636,.012);
     const pour=b(-2,1.65,11.86,.045,.31,.045,0xa0a0a0,.015);
@@ -80,6 +88,15 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
     const slideNames=["foodcast-forecast","supremo-barber-home"];
     const slides=new Map<number,T.CanvasTexture>();
     let disposed=false;
+    displays.forEach(({id,mat})=>{
+      const image=new Image();
+      image.onload=()=>{
+        if(disposed)return;
+        const texture=new T.Texture(image);texture.colorSpace=T.SRGBColorSpace;texture.needsUpdate=true;textures.add(texture);
+        mat.map=texture;mat.emissiveMap=texture;mat.color.setHex(0xffffff);mat.emissive.setHex(0xffffff);mat.emissiveIntensity=.3;mat.needsUpdate=true;
+      };
+      image.src=`/projects/${id==='foodcast'?'foodcast-forecast':'supremo-barber-home'}.webp`;
+    });
     function loadSlide(index:number) {
       const canvas=document.createElement("canvas");canvas.width=768;canvas.height=176;
       const ctx=canvas.getContext("2d");if(!ctx)return;
@@ -90,7 +107,7 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
       image.onload=()=>{
         if(disposed)return;
         const h=Math.min(image.naturalHeight,image.naturalWidth*176/768);
-        ctx.filter="grayscale(1)";
+        ctx.filter="none";
         ctx.drawImage(image,0,(image.naturalHeight-h)*.45,image.naturalWidth,h,0,0,768,176);
         tex.needsUpdate=true;
       };
@@ -191,13 +208,19 @@ export default function StudioScene({world,onAction,onStand,demo,onFailure}: {wo
       });
       for(const {id,mat} of displays){
         const active=zone===STATIONS[id].room && floorDistance(p,STATIONS[id].at)<2.6;
-        mat.color.setHex(active?0xe7e7e7:0x565656);
-        mat.emissive.setHex(active?0x525252:0x000000);
+        mat.color.setHex(mat.map?0xffffff:active?0xe7e7e7:0x838383);
+        mat.emissive.setHex(mat.map?0xffffff:0x7ea6a2);
+        mat.emissiveIntensity=active?.55:.18;
       }
       projector.visible=slide.current!==null;
       if (slide.current!==null) {
         const map=slides.get(slide.current) ?? loadSlide(slide.current);
         if (map && projectorMaterial.map!==map) {projectorMaterial.map=map;projectorMaterial.needsUpdate=true;}
+      }
+      const nearby=state.joined?nearestStation(p):null;
+      for(const [mesh,material] of highlightMaterials) {
+        material.emissive.setHex(mesh.userData.station===nearby?0x73502c:0x000000);
+        material.emissiveIntensity=.45;
       }
       const flash=state.effect && now-state.effect.at<550 ? state.effect.station : null;
       for (const mesh of picks) {

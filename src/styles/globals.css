@@ -133,6 +133,15 @@
 :root[data-theme-transition="fade"]::view-transition-old(root),
 :root[data-theme-transition="fade"]::view-transition-new(root) { animation-duration: 160ms; }
 
+/* The studio owns its viewport instead of the portfolio's scrolling canvas. */
+body:has(.campus-page) { overflow: hidden; }
+body:has(.campus-page) > footer { display: none; }
+main:has(.campus-page) { height: 100dvh; overflow: hidden; }
+.campus-page { height: 100%; min-height: 0; }
+@media (width <= 960px) {
+  main:has(.campus-page) { height: calc(100dvh - 72px); }
+}
+
 /* The inset surface separates navigation from the landscape; fill marks state. */
 .site-header { font-family: var(--font-sidebar), Arial, sans-serif; }
 .section-nav-link, .sidebar-utility, .sidebar-icon { border-radius: 9px; color: var(--muted); transition: background-color 140ms, color 140ms, translate 90ms; }

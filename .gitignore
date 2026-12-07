@@ -16,6 +16,7 @@
 
 # next.js
 /.next/
+/.next-webpack/
 /.next-redesign/
 /.next-portrait-check/
 /graphify-out/

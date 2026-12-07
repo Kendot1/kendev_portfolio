@@ -1,6 +1,6 @@
 .studio{--ink-room:var(--ink);--paper-room:var(--surface);--line-room:var(--line);color:var(--ink-room);max-width:1500px;margin:auto;position:relative}
 .heading{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:22px}.heading h1{font:700 clamp(2rem,4vw,3.5rem)/1.1 var(--font-pixel)}.back{display:inline-block;margin-bottom:8px}.count{font-family:var(--font-pixel);font-size:1.15rem}.count span{display:inline-block;width:8px;height:8px;margin-right:8px;background:currentColor}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,224px);align-items:start;gap:clamp(14px,2vw,32px)}.play{min-width:0}.stage{position:relative;aspect-ratio:1.65;min-height:230px;background:radial-gradient(ellipse at 50% 58%,var(--active-surface),var(--paper) 86%);border-bottom:1px solid var(--line-room)}.stage canvas{touch-action:pan-y}.fallback{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:28px}.controlRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-block:12px;font-size:.875rem}.pad{display:grid;grid-template-areas:'. up .' 'left down right';grid-template-columns:repeat(3,44px);gap:4px}.pad button{min-width:44px;min-height:44px;border:1px solid var(--line-room);touch-action:none;user-select:none}.pad button[data-direction=up]{grid-area:up}.pad button[data-direction=left]{grid-area:left}.pad button[data-direction=down]{grid-area:down}.pad button[data-direction=right]{grid-area:right}.pad button:active{background:var(--line-room)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,224px);align-items:start;gap:clamp(14px,2vw,32px)}.play{min-width:0}.stage{position:relative;aspect-ratio:1.65;min-height:230px;max-height:min(70svh,680px);background:radial-gradient(ellipse at 50% 58%,var(--active-surface),var(--paper) 86%);border-bottom:1px solid var(--line-room)}.stage canvas{touch-action:pan-y}.fallback{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:28px}.controlRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-block:12px;font-size:.875rem}.pad{display:grid;grid-template-areas:'. up .' 'left down right';grid-template-columns:repeat(3,44px);gap:4px}.pad button{min-width:44px;min-height:44px;border:1px solid var(--line-room);touch-action:none;user-select:none}.pad button[data-direction=up]{grid-area:up}.pad button[data-direction=left]{grid-area:left}.pad button[data-direction=down]{grid-area:down}.pad button[data-direction=right]{grid-area:right}.pad button:active{background:var(--line-room)}
 .roster{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.roster li{display:flex;align-items:center;gap:6px;font-size:.875rem}.roster svg{width:26px;height:26px}
 .choosing{display:flex;justify-content:center}.choosing .play{display:none}.choosing .picker{border:0;padding:0;width:min(100%,360px)}
 .picker{border-inline-start:1px solid var(--line-room);padding-inline-start:clamp(12px,1.5vw,22px);min-width:0}
@@ -43,7 +43,14 @@
   .picker{border-inline-start:0;border-block-start:1px solid var(--line-room);padding:16px 0 0;width:min(100%,360px);justify-self:center}
   .rooms{grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
 }
-@media(max-width:460px){.stage{aspect-ratio:1.44;min-height:210px}.heading{margin-bottom:8px}.characterStage{width:156px}}
+@media(max-width:700px){
+  .layout:not(.choosing){display:block}
+  .layout:not(.choosing)>.picker{display:none}
+  .layout:not(.choosing)>.pickerOverlay{position:fixed;z-index:100;inset:0;display:block;width:min(100% - 24px,420px);max-height:calc(100svh - 24px);margin:auto;padding:18px;overflow:auto;border:1px solid var(--line-room);background:var(--paper-room);box-shadow:0 12px 48px #0005}
+  .pickerClose{min-height:44px;float:right}
+  .changeCharacter{min-height:44px;padding:6px 12px;border:1px solid currentColor;background:var(--paper-room);border-radius:4px}
+}
+@media(max-width:460px){.stage{aspect-ratio:1.44;min-height:210px;max-height:58svh}.heading{margin-bottom:8px}.characterStage{width:156px}}
 .hud,.prompt,.demo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .hud{justify-content:space-between;margin-block:4px 8px}
 .hud button,.prompt,.demo button{min-height:44px;padding:6px 12px;border:1px solid currentColor;background:var(--paper-room);border-radius:4px}

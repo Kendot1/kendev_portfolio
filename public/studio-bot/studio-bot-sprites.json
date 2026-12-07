@@ -1,0 +1,106 @@
+{
+  "image": "studio-bot-sprites.png",
+  "frameSize": {
+    "width": 96,
+    "height": 96
+  },
+  "animations": {
+    "idle": {
+      "loop": true,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 96,
+          "height": 96,
+          "durationMs": 550
+        },
+        {
+          "x": 96,
+          "y": 0,
+          "width": 96,
+          "height": 96,
+          "durationMs": 450
+        }
+      ]
+    },
+    "thinking": {
+      "loop": true,
+      "frames": [
+        {
+          "x": 0,
+          "y": 96,
+          "width": 96,
+          "height": 96,
+          "durationMs": 200
+        },
+        {
+          "x": 96,
+          "y": 96,
+          "width": 96,
+          "height": 96,
+          "durationMs": 200
+        },
+        {
+          "x": 192,
+          "y": 96,
+          "width": 96,
+          "height": 96,
+          "durationMs": 270
+        }
+      ]
+    },
+    "reply": {
+      "loop": false,
+      "frames": [
+        {
+          "x": 0,
+          "y": 192,
+          "width": 96,
+          "height": 96,
+          "durationMs": 400
+        },
+        {
+          "x": 96,
+          "y": 192,
+          "width": 96,
+          "height": 96,
+          "durationMs": 200
+        }
+      ]
+    },
+    "error": {
+      "loop": false,
+      "frames": [
+        {
+          "x": 0,
+          "y": 288,
+          "width": 96,
+          "height": 96,
+          "durationMs": 250
+        },
+        {
+          "x": 96,
+          "y": 288,
+          "width": 96,
+          "height": 96,
+          "durationMs": 110
+        },
+        {
+          "x": 192,
+          "y": 288,
+          "width": 96,
+          "height": 96,
+          "durationMs": 300
+        },
+        {
+          "x": 288,
+          "y": 288,
+          "width": 96,
+          "height": 96,
+          "durationMs": 200
+        }
+      ]
+    }
+  }
+}

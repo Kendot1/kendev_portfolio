@@ -160,6 +160,6 @@ export default function MusicPlayer({ suggestions = [] }: { suggestions?: Spotif
       </div>
       </div>
     </section>
-    <button ref={trigger} type="button" className={styles.trigger} aria-label={open ? "Close music player" : "Open music player"} aria-expanded={open} onClick={() => { if (!youtube) setYoutube(defaultTrack); setOpen(!open); }}><FiMusic aria-hidden="true" />{playing && <span className={styles.equalizer} aria-hidden="true"><i /><i /><i /></span>}</button>
+    <button ref={trigger} type="button" data-music-trigger="" className={styles.trigger} aria-label={open ? "Close music player" : "Open music player"} aria-expanded={open} onClick={() => { if (!youtube) setYoutube(defaultTrack); setOpen(!open); }}><FiMusic aria-hidden="true" />{playing && <span className={styles.equalizer} aria-hidden="true"><i /><i /><i /></span>}</button>
   </div>;
 }

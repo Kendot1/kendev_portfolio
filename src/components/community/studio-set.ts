@@ -69,10 +69,6 @@ export function buildStudio(b: Shape, orb: Shape, sign: (text: string, x: number
     b(x,1.19,z-.25,.53,.25,.32,coal);
     pick(b(x,1.68,z-.35,1.79,.99,.21,coal,.085),id);
     const display=pick(b(x,1.68,z-.231,1.54,.73,.044,chalk,.021),id);
-    for (let i=0;i<5;i++) {
-      const h=(id==='foodcast'?[.16,.24,.22,.39,.47]:[.39,.13,.28,.16,.36])[i];
-      b(x-.53+i*.265,1.37+h/2,z-.201,.16,h,.022,gray,.01);
-    }
     b(x,1.135,z+.43,1.05,.074,.32,mid,.035);
     chair(id==='foodcast'?F.foodChair:F.supremoChair);
     sign(id==='foodcast'?'FOODCAST':'SUPREMO BARBER',x,.051,.6,3.5,undefined,true);
